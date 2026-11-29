@@ -1,6 +1,6 @@
 # TrustPay
 
-Escrow для фрилансеров на Solana Devnet и Localnet.
+TrustPay — escrow для фрилансеров. Заказчик резервирует оплату в SPL-токенах и выплачивает её после приёмки. Проект работает на Solana Devnet и Localnet.
 
 - SPL-оплата и тестовый Mock USD. Создание заказа, сдача работы, выплата и согласованный возврат.
 - Балансы, статусы заказов и история транзакций.
@@ -28,4 +28,4 @@ npm run dev -w app
 
 Откройте `http://127.0.0.1:5173` и подключите Phantom. Для Localnet задайте `VITE_NETWORK=localnet`, `VITE_RPC_URL=http://127.0.0.1:8899` и ID локальной программы, совпадающий с IDL. Raydium и функции Week 13 используют Devnet. [.env.example](.env.example)
 
-[Результаты тестов и ограничения](docs/week14.md)
+[Demo Day и результаты тестов](docs/week15.md) · [Ограничения](docs/week14.md#ограничения)
