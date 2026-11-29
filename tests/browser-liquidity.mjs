@@ -80,7 +80,7 @@ try {
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto("http://127.0.0.1:5173/", { waitUntil: "networkidle" });
   await page
-    .getByRole("button", { name: "DeFi / Liquidity ↗", exact: true })
+    .getByRole("button", { name: "DeFi / Liquidity", exact: true })
     .click();
   assert(
     (await page.locator(".liquidity-page").innerText()).includes(

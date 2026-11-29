@@ -90,7 +90,7 @@ try {
   await page.locator(".wallet-adapter-button-trigger").first().click();
   await page.getByRole("button", { name: /Phantom/ }).click();
   await page
-    .getByRole("button", { name: "DeFi · Raydium ↗", exact: true })
+    .getByRole("button", { name: "DeFi · Raydium", exact: true })
     .click();
   await page.getByLabel("Адрес CPMM-пула Devnet").fill(fixture.pool);
   await page

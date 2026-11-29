@@ -545,16 +545,6 @@ footer span:last-child {
   text-align: right;
   min-width: 110px;
 }
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: #10291e77;
-  backdrop-filter: blur(5px);
-  z-index: 50;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-}
 .dialog {
   background: var(--paper);
   padding: 32px;
@@ -562,7 +552,8 @@ footer span:last-child {
   width: min(540px, 100%);
   max-height: 90vh;
   overflow: auto;
-  position: relative;
+  color: inherit;
+  border: 1px solid var(--line);
   box-shadow: 0 25px 100px #001c2333;
 }
 .close {
@@ -1276,3 +1267,87 @@ footer span:last-child {
 .week13-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .break-address,.week13-card a,.week13-card .tx { overflow-wrap: anywhere; }
 @media(max-width:700px) { .week13-form { grid-template-columns: 1fr; } .week13-card { padding: 18px; } }
+
+:root { --muted: #536961; }
+.desktop-sections { display: grid; gap: 5px; margin-top: 34px; }
+.nav { font-size: .875rem; min-height: 44px; text-align: left; }
+.nav svg { flex-shrink: 0; }
+.nav:not(.active):hover { background: var(--soft); }
+aside { overflow-y: auto; }
+.sidebar-bottom { padding-top: 24px; }
+.breadcrumb { display: flex; align-items: center; gap: 12px; }
+.breadcrumb .network-chip {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--green);
+  font-size: .8125rem;
+  font-weight: 800;
+  padding: 6px 11px;
+  margin: 0;
+}
+.breadcrumb .section-location { color: var(--muted); margin: 0; font-size: .875rem; }
+.content > .intro {
+  padding: clamp(22px, 4vw, 42px);
+  border-radius: 22px;
+  background: linear-gradient(115deg, #103c32, #1b5948);
+  color: #fff;
+}
+.content > .intro h1 { font-size: clamp(1.85rem, 4vw, 3.2rem); color: inherit; }
+.content > .intro p { color: #d6eee4; font-size: 1rem; max-width: 44ch; }
+.content > .intro .primary { color: #103c32; background: #dcf5e8; flex-shrink: 0; }
+.wallet-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px 24px;
+  padding: 20px 24px;
+  margin-bottom: 22px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--paper);
+}
+.wallet-overview-main { display: flex; align-items: center; gap: 14px; }
+.wallet-overview .stat-icon { display: grid; position: static; flex: 0 0 40px; height: 40px; }
+.wallet-label { display: block; color: var(--muted); font-size: .875rem; margin-bottom: 4px; }
+.wallet-overview strong { font-variant-numeric: tabular-nums; }
+.chain-link { display: inline-flex; align-items: center; gap: 6px; color: var(--green); }
+.chain-link a, .dialog .chain-link a { font: 600 .875rem ui-monospace, monospace; text-decoration: underline; }
+.copy-address { display: grid; place-items: center; min-width: 32px; min-height: 32px; color: inherit; background: var(--soft); border-radius: 7px; }
+.copy-feedback { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.dialog { width: min(570px, calc(100% - 24px)); max-height: 90dvh; }
+.dialog::backdrop { background: #10291e88; backdrop-filter: blur(5px); }
+.dialog label, .dialog dl, .dialog .warning, .dialog .history, .dialog .order-address { font-size: .875rem; }
+.dialog .actions, .history li { flex-wrap: wrap; }
+.history time { color: var(--muted); font-size: .8125rem; }
+.stats p, .stats small, .tabs button, .role-switch button,
+.defi label, .rpc-dashboard label { font-size: .875rem; }
+.stats p { max-width: none; }
+.stats strong { font-variant-numeric: tabular-nums; }
+.badge[data-status="submitted"] { color: #754300; background: #fff1cb; }
+.badge[data-status="cancelApproved"], .badge[data-status="refunded"] { color: #534561; background: #f0eaf5; }
+.order-row > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+.defi > .intro, .rpc-dashboard > .intro { border-bottom: 1px solid var(--line); padding-bottom: 22px; }
+.defi .projects, .rpc-dashboard .projects { border-radius: 15px; }
+.defi .week13-card p, .swap-card > p { font-size: .875rem; }
+.defi .market-catalog .market-choice small { font-size: .8125rem; }
+[data-theme="dark"] .chain-link, [data-theme="dark"] .breadcrumb .network-chip { color: #b6ead0; }
+
+@media (max-width: 760px) {
+  .desktop-sections, .breadcrumb .section-location { display: none; }
+  .content { padding-top: 18px; }
+  .mobile-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-bottom: 20px; }
+  .mobile-sections button { min-height: 44px; padding: 8px; background: var(--paper); border: 1px solid var(--line); color: inherit; font-size: .875rem; }
+  .mobile-sections button[aria-current] { background: var(--soft); border-color: var(--green); }
+  .wallet-overview { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 16px; }
+  .wallet-overview > button { grid-column: 1 / -1; justify-self: start; }
+  .wallet-overview .stat-icon { display: none; }
+  .stats p { min-height: 0; }
+  .stats small { display: none; }
+  .tabs { gap: 10px; flex-wrap: wrap; }
+  .content > .intro .primary { min-height: 44px; }
+}
+@media (max-width: 370px) {
+  .stats { grid-template-columns: 1fr; }
+  .stats > div { min-height: auto; }
+}

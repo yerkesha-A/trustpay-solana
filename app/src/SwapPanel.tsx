@@ -1,3 +1,4 @@
+import ChainLink from "./ChainLink";
 import { useEffect, useState } from "react";
 import { useAnchorWallet } from "@solana/wallet-adapter-react";
 import { Connection, PublicKey } from "@solana/web3.js";
@@ -60,7 +61,7 @@ export default function SwapPanel({ connection }: { connection: Connection }) {
       <button className="secondary" disabled={busy}>Загрузить swap-пул</button>
     </form>
     {market && <>
-      <p style={{ overflowWrap: "anywhere" }}>A: {market.pool.state.mintA.toBase58()}<br />B: {market.pool.state.mintB.toBase58()}</p>
+      <p style={{ overflowWrap: "anywhere" }}>A: <ChainLink value={market.pool.state.mintA.toBase58()} href={`https://explorer.solana.com/address/${market.pool.state.mintA.toBase58()}?cluster=devnet`} /><br />B: <ChainLink value={market.pool.state.mintB.toBase58()} href={`https://explorer.solana.com/address/${market.pool.state.mintB.toBase58()}?cluster=devnet`} /></p>
       <p>Резервы A / B: {formatUnits(market.pool.reserveA, market.pool.decimalsA)} / {formatUnits(market.pool.reserveB, market.pool.decimalsB)}</p>
       <p>Свободный баланс A / B: {wallet && balances.length ? `${formatUnits(balances[0], market.pool.decimalsA)} / ${formatUnits(balances[1], market.pool.decimalsB)}` : "Подключите кошелёк и обновите пул"}</p>
       <form className="liquidity-form" onSubmit={e => { e.preventDefault(); void run(async () => {

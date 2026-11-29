@@ -66,6 +66,10 @@ async function walletPage(key) {
         listeners[event] = (listeners[event] || []).filter((f) => f !== fn);
       },
       signTransaction: async (tx) => {
+        if (window.rejectNextSignature) {
+          window.rejectNextSignature = false;
+          throw new Error("User rejected the request");
+        }
         const sig = await window.localTestSign(
           Array.from(
             tx.serialize({
@@ -98,7 +102,7 @@ async function walletPage(key) {
 try {
   const customer = await walletPage(client),
     freelancer = await walletPage(worker);
-  async function createOrder(title, amount) {
+  async function fillOrder(title, amount) {
     await customer
       .getByRole("button", { name: "Создать заказ", exact: true })
       .click();
@@ -110,6 +114,9 @@ try {
       .getByLabel("Mint тестового SPL-токена")
       .fill(mint.toBase58());
     await customer.getByLabel("Сумма", { exact: true }).fill(amount);
+  }
+  async function createOrder(title, amount) {
+    await fillOrder(title, amount);
     await customer
       .getByRole("button", { name: "Создать и внести токены" })
       .click();
@@ -120,7 +127,21 @@ try {
       .getByText("Транзакция подтверждена", { exact: true })
       .waitFor();
   }
+  const walletSummary = customer.getByRole("region", { name: "Баланс кошелька" });
+  await walletSummary.getByText(/ SOL$/).waitFor();
+  const initialBalance = await walletSummary.getByText(/ SOL$/).innerText();
+  await fillOrder("Local QA — rejected signature", "10");
+  await customer.evaluate(() => { window.rejectNextSignature = true; });
+  await customer.getByRole("button", { name: "Создать и внести токены" }).click();
+  await customer.getByRole("dialog").getByRole("alert").filter({ hasText: "Подпись отклонена" }).waitFor();
+  assert.equal((await getAccount(connection, source.address)).amount, 1_000_000_000n);
+  await customer.keyboard.press("Escape");
+  await customer.getByRole("dialog").waitFor({ state: "hidden" });
   await createOrder("Local QA — website delivery", "100");
+  await customer.waitForFunction(before =>
+    document.querySelector(".wallet-overview strong[aria-live]")?.textContent !== before,
+    initialBalance,
+  );
   await customer.screenshot({
     path: ".anchor/browser/funded.png",
     fullPage: true,
@@ -201,6 +222,16 @@ try {
     path: ".anchor/browser/refunded.png",
     fullPage: true,
   });
+  for (const width of [768, 390, 320]) {
+    await customer.setViewportSize({ width, height: 844 });
+    assert(await customer.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      `Horizontal overflow at ${width}px`);
+  }
+  await customer.setViewportSize({ width: 390, height: 844 });
+  await customer.screenshot({ path: ".anchor/browser/week14-mobile.png", fullPage: true });
+  await customer.locator(".header-actions .wallet-adapter-button-trigger").click();
+  await customer.getByRole("menuitem", { name: "Disconnect", exact: true }).click();
+  await customer.getByRole("heading", { name: "Кошелёк не подключён", exact: true }).waitFor();
   assert.deepEqual(pageErrors, []);
   console.log(
     "PASS: browser real local-chain create/fund → submit → release, ATA creation, exact payout; agreed cancel → refund; exact balances; real transaction history; no page errors. Test wallet provider used, not the Phantom extension.",

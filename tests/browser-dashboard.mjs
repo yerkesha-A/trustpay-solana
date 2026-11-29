@@ -133,7 +133,7 @@ try {
   console.log("Dashboard: browser opened");
   await page.goto("http://127.0.0.1:5173/", { waitUntil: "networkidle" });
   await page
-    .getByRole("button", { name: "RPC Dashboard ↗", exact: true })
+    .getByRole("button", { name: "RPC Dashboard", exact: true })
     .click();
   await page
     .getByRole("heading", {

@@ -11,7 +11,7 @@ try {
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto("http://127.0.0.1:5173/", { waitUntil: "networkidle" });
   await page
-    .getByRole("button", { name: "DeFi · Raydium ↗", exact: true })
+    .getByRole("button", { name: "DeFi · Raydium", exact: true })
     .click();
   await page
     .getByRole("heading", { name: "Ликвидность Raydium." })

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useAnchorWallet } from "@solana/wallet-adapter-react";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import {
@@ -29,6 +29,7 @@ import {
 } from "./chain";
 import { getMint } from "@solana/spl-token";
 import type { ConfirmedSignatureInfo } from "@solana/web3.js";
+import ChainLink from "./ChainLink";
 import RpcSectionBoundary from "./RpcSectionBoundary";
 const RpcDashboard = lazy(() => import("./RpcDashboard"));
 const LiquidityPanel = lazy(() => import("./LiquidityPanel"));
@@ -42,11 +43,24 @@ const labels: Record<string, string> = {
   paid: "Оплачен",
   refunded: "Возвращён",
 };
+const sections = [
+  { id: "projects", label: "Обзор проектов", icon: LayoutDashboard },
+  { id: "payments", label: "Stablecoin Payments", icon: Wallet },
+  { id: "dashboard", label: "RPC Dashboard", icon: LayoutDashboard },
+  { id: "defi", label: "DeFi · Raydium", icon: ArrowUpRight },
+  { id: "liquidity", label: "DeFi / Liquidity", icon: LockKeyhole },
+  { id: "positions", label: "CLMM Positions", icon: ArrowUpRight },
+] as const;
+
 export default function App() {
   const wallet = useAnchorWallet();
-  const [view, setView] = useState<
-    "projects" | "defi" | "dashboard" | "liquidity" | "payments" | "positions"
-  >("projects");
+  const [view, setView] = useState<(typeof sections)[number]["id"]>("projects");
+  const address = wallet?.publicKey.toBase58();
+  const [balance, setBalance] = useState<{ address: string; value: number | null }>();
+  const request = useRef(0);
+  const currentWallet = useRef(wallet);
+  const transaction = useRef(false);
+  const dialog = useRef<HTMLDialogElement>(null);
   const [role, setRole] = useState<"client" | "freelancer">("client"),
     [orders, setOrders] = useState<Order[]>([]),
     [decimals, setDecimals] = useState<Record<string, number>>({});
@@ -61,8 +75,31 @@ export default function App() {
     [tab, setTab] = useState("Все заказы");
   const [history, setHistory] = useState<ConfirmedSignatureInfo[]>([]),
     [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const [ordersError, setOrdersError] = useState("");
+  const dialogOpen = Boolean(modal || detail);
+  useEffect(() => {
+    if (dialogOpen) dialog.current?.showModal();
+  }, [dialogOpen]);
+  useEffect(() => {
+    if (!address || !wallet) return;
+    let current = true;
+    const owner = wallet.publicKey;
+    const update = () => {
+      connection.getBalance(owner)
+        .then(value => { if (current) setBalance({ address, value }); })
+        .catch(() => { if (current) setBalance({ address, value: null }); });
+    };
+    update();
+    window.addEventListener("trustpay:transaction-confirmed", update);
+    return () => {
+      current = false;
+      window.removeEventListener("trustpay:transaction-confirmed", update);
+    };
+  }, [address, wallet]);
   useEffect(() => {
     setHistory([]);
+    setHistoryError("");
     if (!detail) return;
     let current = true;
     setHistoryLoading(true);
@@ -72,7 +109,7 @@ export default function App() {
         if (current) setHistory(rows);
       })
       .catch((e) => {
-        if (current) setError(String(e));
+        if (current) setHistoryError(String(e));
       })
       .finally(() => {
         if (current) setHistoryLoading(false);
@@ -82,12 +119,14 @@ export default function App() {
     };
   }, [detail]);
   const refresh = useCallback(async () => {
+    const id = ++request.current;
     if (!wallet || !configured) {
+      setLoading(false);
       setOrders([]);
       return;
     }
     setLoading(true);
-    setError("");
+    setOrdersError("");
     try {
       const p = program(wallet);
       if (!(await connection.getAccountInfo(p.programId)))
@@ -114,46 +153,63 @@ export default function App() {
             ] as const,
         ),
       );
+      if (id !== request.current) return;
       setDecimals(Object.fromEntries(entries));
       setOrders(mine);
     } catch (e) {
-      setError(String(e));
+      if (id === request.current) setOrdersError(String(e));
     } finally {
-      setLoading(false);
+      if (id === request.current) setLoading(false);
     }
   }, [wallet]);
   useEffect(() => {
+    currentWallet.current = wallet;
     setOrders([]);
+    setModal(false);
+    setDetail(null);
+    setError("");
+    setOrdersError("");
+    setBalance(undefined);
     setSignature("");
     setNotice("");
     void refresh();
-  }, [refresh]);
+  }, [refresh, wallet]);
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   }, [dark]);
   const run = async (fn: () => Promise<string>) => {
+    if (transaction.current) return;
+    transaction.current = true;
     setBusy(true);
     setError("");
     setSignature("");
     setNotice("Подтвердите транзакцию в Phantom…");
     try {
       const sig = await fn();
-      setSignature(sig);
-      setNotice("Транзакция отправлена. Ожидаем подтверждения…");
+      if (currentWallet.current === wallet) {
+        setSignature(sig);
+        setNotice("Транзакция отправлена. Ожидаем подтверждения…");
+      }
       await confirm(sig);
       window.dispatchEvent(
         new CustomEvent("trustpay:transaction-confirmed", {
           detail: { network, signature: sig },
         }),
       );
+      if (currentWallet.current !== wallet) return;
       setNotice("Транзакция подтверждена");
       setModal(false);
       setDetail(null);
       await refresh();
     } catch (e) {
-      setError(String(e));
-      setNotice("");
+      if (currentWallet.current === wallet) {
+        setError(e instanceof Error && /reject|declin|cancel|4001/i.test(e.message)
+          ? "Подпись отклонена. Проверьте заказ и повторите попытку."
+          : String(e));
+        setNotice("");
+      }
     } finally {
+      transaction.current = false;
       setBusy(false);
     }
   };
@@ -187,37 +243,14 @@ export default function App() {
           </span>
           TrustPay<span className="dot">.</span>
         </a>
-        <div className="workspace">WORKSPACE</div>
-        <button
-          className={view === "projects" ? "nav active" : "nav"}
-          onClick={() => {
-            setView("projects");
-            setDetail(null);
-            setTab("Все заказы");
-          }}
-        >
-          <LayoutDashboard size={19} /> Обзор проектов <span>↗</span>
-        </button>
-        <button
-          className={view === "defi" ? "nav active" : "nav"}
-          onClick={() => setView("defi")}
-        >
-          <ArrowUpRight size={19} /> DeFi · Raydium <span>↗</span>
-        </button>
-        <button
-          className={view === "liquidity" ? "nav active" : "nav"}
-          onClick={() => setView("liquidity")}
-        >
-          <ArrowUpRight size={19} /> DeFi / Liquidity <span>↗</span>
-        </button>
-        <button
-          className={view === "dashboard" ? "nav active" : "nav"}
-          onClick={() => setView("dashboard")}
-        >
-          <LayoutDashboard size={19} /> RPC Dashboard <span>↗</span>
-        </button>
-        <button className={view === "payments" ? "nav active" : "nav"} onClick={() => setView("payments")}><Wallet size={19} /> Stablecoin Payments <span>↗</span></button>
-        <button className={view === "positions" ? "nav active" : "nav"} onClick={() => setView("positions")}><ArrowUpRight size={19} /> CLMM Positions <span>↗</span></button>
+        <nav className="desktop-sections" aria-label="Разделы TrustPay">
+          {sections.map(({ id, label, icon: Icon }) => (
+            <button key={id} className={view === id ? "nav active" : "nav"}
+              aria-current={view === id ? "page" : undefined} onClick={() => setView(id)}>
+              <Icon size={18} aria-hidden="true" /> {label}
+            </button>
+          ))}
+        </nav>
         <div className="sidebar-bottom">
           <div className="security">
             <LockKeyhole size={21} />
@@ -235,14 +268,8 @@ export default function App() {
       <main>
         <header>
           <div className="breadcrumb">
-            Workspace <span>/</span>{" "}
-            {view === "payments" ? "Stablecoin Payments" : view === "positions" ? "CLMM Positions" : view === "liquidity"
-              ? "DeFi / Liquidity"
-              : view === "dashboard"
-                ? "RPC Dashboard"
-                : view === "defi"
-                  ? "DeFi · Raydium"
-                  : "Обзор проектов"}
+            <span className="network-chip">{network === "devnet" ? "Devnet" : "Localnet"}</span>
+            <span className="section-location">{sections.find(section => section.id === view)?.label}</span>
           </div>
           <div className="header-actions">
             <button
@@ -256,16 +283,12 @@ export default function App() {
           </div>
         </header>
         <div className="content">
-          <div className="mobile-sections">
-            <button onClick={() => setView("payments")}>Stablecoin Payments</button>
-            <button onClick={() => setView("positions")}>CLMM Positions</button>
-            <button onClick={() => setView("projects")}>Проекты</button>
-            <button onClick={() => setView("defi")}>DeFi · Raydium</button>
-            <button onClick={() => setView("dashboard")}>RPC Dashboard</button>
-            <button onClick={() => setView("liquidity")}>
-              DeFi / Liquidity
-            </button>
-          </div>
+          <nav className="mobile-sections" aria-label="Разделы TrustPay">
+            {sections.map(({ id, label }) => (
+              <button key={id} aria-current={view === id ? "page" : undefined}
+                onClick={() => setView(id)}>{label}</button>
+            ))}
+          </nav>
           {view === "payments" || view === "positions" ? (
             <RpcSectionBoundary key={view}><Suspense fallback={<p>Загрузка…</p>}>
               {view === "payments" ? <PaymentsPanel key={wallet?.publicKey.toBase58() || "disconnected"}/> : <PositionsPanel key={wallet?.publicKey.toBase58() || "disconnected"}/>}
@@ -299,37 +322,50 @@ export default function App() {
             <>
               <div className="intro">
                 <div>
-                  <div className="eyebrow">ПЛАТЕЖИ БЕЗ ЛИШНИХ РИСКОВ</div>
-                  <h1>
-                    Ваша работа. Под защитой<span>.</span>
-                  </h1>
-                  <p>Заказы, статусы и выплаты.</p>
+                  <h1>Escrow для фриланса</h1>
+                  <p>Зарезервируйте тестовые SPL-токены и выплатите их после приёмки работы.</p>
                 </div>
                 <button
                   className="primary"
                   disabled={!wallet || !configured || busy}
-                  onClick={() => setModal(true)}
+                  onClick={() => { setError(""); setModal(true); }}
                 >
                   <Plus size={18} />
                   Создать заказ
                 </button>
               </div>
+              <section className="wallet-overview" aria-label="Баланс кошелька">
+                <div className="wallet-overview-main">
+                  <span className="stat-icon"><Wallet size={20} /></span>
+                  <div>
+                    <span className="wallet-label">Кошелёк для тестовых платежей</span>
+                    {address ? <ChainLink key={address} value={address} href={explorer(address, "address")} />
+                      : <strong>Подключите Phantom</strong>}
+                  </div>
+                </div>
+                <div>
+                  <span className="wallet-label">Доступно</span>
+                  <strong aria-live="polite">{!address ? "—" : balance?.address !== address
+                    ? "Загрузка…" : balance.value === null ? "RPC недоступен"
+                    : `${(balance.value / 1_000_000_000).toLocaleString("ru-RU", { maximumFractionDigits: 9 })} SOL`}</strong>
+                </div>
+                <button className="secondary" onClick={() => setView("dashboard")}>Балансы и история</button>
+              </section>
               <div className="role-switch">
                 <button
+                  aria-pressed={role === "client"}
                   className={role === "client" ? "selected" : ""}
                   onClick={() => setRole("client")}
                 >
                   Я заказчик
                 </button>
                 <button
+                  aria-pressed={role === "freelancer"}
                   className={role === "freelancer" ? "selected" : ""}
                   onClick={() => setRole("freelancer")}
                 >
                   Я исполнитель
                 </button>
-                <span>
-                  <ShieldCheck size={14} /> Только тестовые средства
-                </span>
               </div>
               <section className="stats">
                 <div>
@@ -337,7 +373,7 @@ export default function App() {
                     <LayoutDashboard size={20} />
                   </span>
                   <p>Всего проектов</p>
-                  <strong>{visible.length.toString().padStart(2, "0")}</strong>
+                  <strong>{wallet && !loading && !ordersError ? visible.length : "—"}</strong>
                   <small>В выбранной роли</small>
                 </div>
                 <div>
@@ -345,7 +381,7 @@ export default function App() {
                     <LockKeyhole size={20} />
                   </span>
                   <p>Активные escrow</p>
-                  <strong>{active.length.toString().padStart(2, "0")}</strong>
+                  <strong>{wallet && !loading && !ordersError ? active.length : "—"}</strong>
                   <small>Средства под защитой контракта</small>
                 </div>
                 <div>
@@ -354,10 +390,9 @@ export default function App() {
                   </span>
                   <p>Завершённые проекты</p>
                   <strong>
-                    {visible
+                    {wallet && !loading && !ordersError ? visible
                       .filter((o) => "paid" in o.account.status)
-                      .length.toString()
-                      .padStart(2, "0")}
+                      .length : "—"}
                   </strong>
                   <small>Результат принят и оплачен</small>
                 </div>
@@ -366,14 +401,14 @@ export default function App() {
                 <div className="section-heading">
                   <div>
                     <h2>
-                      Мои проекты <span>{visible.length}</span>
+                      Мои проекты <span>{wallet && !loading && !ordersError ? visible.length : "—"}</span>
                     </h2>
-                    <p>От первого брифа до последней выплаты.</p>
+
                   </div>
                   <button
                     className="secondary"
                     disabled={loading || busy || !wallet || !configured}
-                    onClick={() => void refresh()}
+                    onClick={() => { void refresh(); }}
                   >
                     <RefreshCw size={15} className={loading ? "spin" : ""} />{" "}
                     Обновить
@@ -383,6 +418,7 @@ export default function App() {
                   {["Все заказы", "Активные", "Завершённые"].map((t) => (
                     <button
                       key={t}
+                      aria-pressed={tab === t}
                       className={tab === t ? "selected" : ""}
                       onClick={() => setTab(t)}
                     >
@@ -397,9 +433,9 @@ export default function App() {
                     app/.env.local.
                   </div>
                 )}
-                {error && (
+                {(ordersError || (!dialogOpen && error)) && (
                   <div className="error" role="alert">
-                    {error}
+                    {ordersError || error}
                   </div>
                 )}
                 {notice && (
@@ -418,7 +454,9 @@ export default function App() {
                   </a>
                 )}
                 {loading ? (
-                  <div className="empty">Загрузка данных из Solana…</div>
+                  <div className="empty" role="status">Загрузка данных из Solana…</div>
+                ) : ordersError && orders.length === 0 ? (
+                  <div className="empty">Заказы недоступны. Попробуйте обновить список.</div>
                 ) : filtered.length === 0 ? (
                   <div className="empty">
                     <div className="empty-icon">
@@ -443,16 +481,12 @@ export default function App() {
                       <button
                         className="primary"
                         disabled={!configured || busy}
-                        onClick={() => setModal(true)}
+                        onClick={() => { setError(""); setModal(true); }}
                       >
                         <Plus size={17} />
                         Создать первый заказ
                       </button>
                     )}
-                    <small>
-                      <LockKeyhole size={12} /> Реальные данные сети. Никаких
-                      демонстрационных платежей.
-                    </small>
                   </div>
                 ) : (
                   <div className="order-list">
@@ -460,7 +494,7 @@ export default function App() {
                       <button
                         className="order-row"
                         key={o.publicKey.toBase58()}
-                        onClick={() => setDetail(o)}
+                        onClick={() => { setError(""); setDetail(o); }}
                       >
                         <span className="project-icon">
                           {o.account.title.slice(0, 1).toUpperCase()}
@@ -476,7 +510,7 @@ export default function App() {
                             )}
                           </small>
                         </span>
-                        <span className="badge">
+                        <span className="badge" data-status={Object.keys(o.account.status)[0]}>
                           {labels[Object.keys(o.account.status)[0]]}
                         </span>
                         <span className="money">
@@ -489,40 +523,6 @@ export default function App() {
                   </div>
                 )}
               </section>
-              <section className="how">
-                <div>
-                  <span className="eyebrow">ПРОСТОЙ ПУТЬ К РЕЗУЛЬТАТУ</span>
-                  <h2>Доверие встроено в каждый шаг.</h2>
-                  <p>
-                    Вы договариваетесь о работе. Смарт-контракт хранит оплату.
-                  </p>
-                </div>
-                <div className="steps">
-                  {[
-                    [
-                      "01",
-                      "Создайте заказ",
-                      "Укажите исполнителя и внесите тестовые токены.",
-                    ],
-                    [
-                      "02",
-                      "Получите результат",
-                      "Исполнитель отправляет работу на проверку.",
-                    ],
-                    [
-                      "03",
-                      "Подтвердите выплату",
-                      "После вашего одобрения токены получает исполнитель.",
-                    ],
-                  ].map(([n, t, d]) => (
-                    <div key={n}>
-                      <span>{n}</span>
-                      <strong>{t}</strong>
-                      <p>{d}</p>
-                    </div>
-                  ))}
-                </div>
-              </section>
             </>
           )}
           <footer>
@@ -534,11 +534,16 @@ export default function App() {
         </div>
       </main>
       {(modal || detail) && (
-        <div className="overlay">
-          <section
+          <dialog
+            ref={dialog}
             className="dialog"
-            role="dialog"
-            aria-modal="true"
+            onCancel={(event) => {
+              event.preventDefault();
+              if (!busy) {
+                setModal(false);
+                setDetail(null);
+              }
+            }}
             aria-label={modal ? "Создать заказ" : "Детали заказа"}
           >
             <button
@@ -560,13 +565,18 @@ export default function App() {
                   onSubmit={(e) => {
                     e.preventDefault();
                     const data = new FormData(e.currentTarget);
+                    const title = String(data.get("title")).trim();
+                    if (!wallet || !title || new TextEncoder().encode(title).length > 120) {
+                      setError("Введите название длиной до 120 байт UTF-8.");
+                      return;
+                    }
                     void run(() =>
                       create(
-                        wallet!,
-                        String(data.get("title")),
-                        String(data.get("freelancer")),
-                        String(data.get("mint")),
-                        String(data.get("amount")),
+                        wallet,
+                        title,
+                        String(data.get("freelancer")).trim(),
+                        String(data.get("mint")).trim(),
+                        String(data.get("amount")).trim().replace(",", "."),
                       ),
                     );
                   }}
@@ -626,33 +636,27 @@ export default function App() {
                     ].map(([k, v]) => (
                       <div key={k}>
                         <dt>{k}</dt>
-                        <dd>{v}</dd>
+                        <dd>{k === "Сумма" ? v : <ChainLink key={v} value={v} href={explorer(v, "address")} />}</dd>
                       </div>
                     ))}
                   </dl>
-                  <a
-                    href={explorer(detail.publicKey.toBase58(), "address")}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Заказ в Explorer ↗
-                  </a>
+                  <div className="order-address">Заказ <ChainLink key={detail.publicKey.toBase58()}
+                    value={detail.publicKey.toBase58()} href={explorer(detail.publicKey.toBase58(), "address")} /></div>
                   <h3 className="history-title">Транзакции заказа</h3>
                   {historyLoading ? (
                     <p>Загрузка истории…</p>
+                  ) : historyError ? (
+                    <p role="alert">История недоступна. Откройте заказ повторно.</p>
                   ) : history.length === 0 ? (
                     <p>RPC не вернул историю транзакций.</p>
                   ) : (
                     <ul className="history">
                       {history.map((tx) => (
                         <li key={tx.signature}>
-                          <a
-                            href={explorer(tx.signature)}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            {short(tx.signature)} ↗
-                          </a>
+                          <ChainLink value={tx.signature} href={explorer(tx.signature)} />
+                          {tx.blockTime != null && <time dateTime={new Date(tx.blockTime * 1000).toISOString()}>
+                            {new Date(tx.blockTime * 1000).toLocaleString("ru-RU")}
+                          </time>}
                           <span>
                             {tx.err
                               ? "Ошибка"
@@ -731,8 +735,7 @@ export default function App() {
               </div>
             )}
             {busy && <p role="status">{notice}</p>}
-          </section>
-        </div>
+          </dialog>
       )}
     </div>
   );

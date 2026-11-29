@@ -1,3 +1,4 @@
+import ChainLink from "./ChainLink";
 import { useEffect, useMemo, useState } from "react";
 import { useAnchorWallet } from "@solana/wallet-adapter-react";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
@@ -559,20 +560,8 @@ export default function RpcDashboard() {
                 {data.vault ? (
                   <>
                     <div className="rpc-vault-details">
-                      <a
-                        href={explorer(data.vault.address.toBase58())}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Vault PDA: {data.vault.address.toBase58()} ↗
-                      </a>
-                      <a
-                        href={explorer(data.vault.sharesMint.toBase58())}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Share mint: {data.vault.sharesMint.toBase58()} ↗
-                      </a>
+                      <div>Vault PDA <ChainLink value={data.vault.address.toBase58()} href={explorer(data.vault.address.toBase58())} /></div>
+                      <div>Share mint <ChainLink value={data.vault.sharesMint.toBase58()} href={explorer(data.vault.sharesMint.toBase58())} /></div>
                       <div className="rpc-vault-numbers">
                         <span>
                           Резерв Vault{" "}

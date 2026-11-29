@@ -1,48 +1,31 @@
 # TrustPay
 
-Escrow-платежи на Solana. Anchor, React, TypeScript и Phantom.
+Escrow для фрилансеров на Solana Devnet и Localnet.
 
-## Функции
+- SPL-оплата и тестовый Mock USD. Создание заказа, сдача работы, выплата и согласованный возврат.
+- Балансы, статусы заказов и история транзакций.
+- Отдельный Liquidity Vault, Raydium Swap и управление CLMM-позициями.
 
-- Создание заказа, депозит SPL-токенов, сдача работы, выплата и согласованный возврат.
-- Депозит и вывод ликвидности Raydium CPMM.
-- Liquidity Vault 1:1 и RPC Dashboard.
-- Расчёты AMM и диапазонов CLMM.
-- Raydium Swap и проверка безопасности vault.
-- Mock USD Payments и управление CLMM-позициями.
+**Стек** · React, TypeScript, Vite, Phantom, Rust, Anchor, Solana SPL Token и Raydium. Тесты на Mocha и Playwright.
 
 ## Запуск
+
+Нужны Node.js 22.18+, npm и Phantom. Для Devnet создайте `app/.env.local`.
+
+```dotenv
+VITE_NETWORK=devnet
+VITE_RPC_URL=https://api.devnet.solana.com
+VITE_PROGRAM_ID=ojfaRp5p9b8ZyK5VH5VQQQYxTWy8hi3QTorcTHtN19A
+VITE_TEST_MINT=5LEMrHKh1Z8a6qsj1BNYNzBpjq1PeVaDVxW1kMHGqnRY
+VITE_LIQUIDITY_MINT=2CLKeMqA9MJxitEwYZi1bXmQx14QXS3gCm5xSHSs5SDf
+VITE_DEFI_POOL_ID=8biZWzVLXx9AC5N2c3mJjbeGLGMRJzuDksCSibnvHsB3
+```
 
 ```sh
 npm ci
 npm run dev -w app
 ```
 
-Настройки сети — в `app/.env.local`, образец — `.env.example`. Используются localnet / Solana Devnet и тестовые SPL-токены.
+Откройте `http://127.0.0.1:5173` и подключите Phantom. Для Localnet задайте `VITE_NETWORK=localnet`, `VITE_RPC_URL=http://127.0.0.1:8899` и ID локальной программы, совпадающий с IDL. Raydium и функции Week 13 используют Devnet. [.env.example](.env.example)
 
-```dotenv
-VITE_NETWORK=devnet
-VITE_RPC_URL=https://api.devnet.solana.com
-VITE_PROGRAM_ID=ojfaRp5p9b8ZyK5VH5VQQQYxTWy8hi3QTorcTHtN19A
-```
-
-## Проверки
-
-```sh
-npm run build
-npx tsc --noEmit -p tsconfig.json
-npm run test:unit
-npm run build:security
-npm run test:security
-```
-
-## Документация
-
-- [Escrow](docs/week08.md)
-- [Raydium liquidity](docs/week09.md)
-- [Vault и RPC Dashboard](docs/week10.md)
-- [AMM / CLMM](docs/week11.md)
-- [Swap и Security Lab](docs/week12.md)
-- [Mock USD Payments и CLMM Positions](docs/week13.md)
-
-Неделя 13: Devnet payment/CLMM циклы проверены программными подписантами; ручная проверка новых операций Phantom ожидается. Mock USD — тестовая имитация, не USDC и не обеспеченный резервами актив.
+[Результаты тестов и ограничения](docs/week14.md)
