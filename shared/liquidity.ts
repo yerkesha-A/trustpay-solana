@@ -19,6 +19,7 @@ import {
   unpackAccount,
   unpackMint,
 } from "@solana/spl-token";
+import { requestWalletSignature } from "./wallet-signing";
 import { ensureTestNetwork, rpcRetry, type TestNetwork } from "./rpc";
 export type SigningWallet = Pick<
   AnchorProvider["wallet"],
@@ -191,12 +192,15 @@ export async function sendVaultTransaction(
   wallet: SigningWallet,
   tx: Transaction,
   onSignature: (signature: string) => void,
+  strict = false,
 ) {
   tx.feePayer = wallet.publicKey;
   tx.recentBlockhash = (
     await rpcRetry(() => c.getLatestBlockhash("confirmed"))
   ).blockhash;
-  const signed = await wallet.signTransaction(tx);
+  const signed = strict
+    ? await requestWalletSignature(wallet, tx, tx.recentBlockhash)
+    : await wallet.signTransaction(tx);
   if (!signed.signature) throw Error("Кошелёк не подписал транзакцию.");
   const signature = utils.bytes.bs58.encode(signed.signature);
   onSignature(signature);

@@ -3,6 +3,9 @@ use anchor_spl::token::{self, Mint, Token, TokenAccount, TransferChecked};
 
 pub mod liquidity;
 pub use liquidity::*;
+pub mod vault_v2;
+pub use vault_v2::{FundVaultV2, InitializeVaultV2, VaultV2Transfer};
+pub(crate) use vault_v2::{__client_accounts_fund_vault_v2, __client_accounts_initialize_vault_v2, __client_accounts_vault_v2_transfer};
 
 declare_id!("ojfaRp5p9b8ZyK5VH5VQQQYxTWy8hi3QTorcTHtN19A");
 
@@ -17,6 +20,18 @@ pub mod trustpay {
     }
     pub fn withdraw_liquidity(ctx: Context<LiquidityTransfer>, amount: u64) -> Result<()> {
         liquidity::withdraw(ctx, amount)
+    }
+    pub fn initialize_vault_v2(ctx: Context<InitializeVaultV2>) -> Result<()> {
+        vault_v2::initialize(ctx)
+    }
+    pub fn deposit_vault_v2(ctx: Context<VaultV2Transfer>, amount: u64, min_shares: u64) -> Result<()> {
+        vault_v2::deposit(ctx, amount, min_shares)
+    }
+    pub fn withdraw_vault_v2(ctx: Context<VaultV2Transfer>, shares: u64, min_assets: u64) -> Result<()> {
+        vault_v2::withdraw(ctx, shares, min_assets)
+    }
+    pub fn fund_vault_v2(ctx: Context<FundVaultV2>, amount: u64) -> Result<()> {
+        vault_v2::fund(ctx, amount)
     }
     pub fn create_order(
         ctx: Context<CreateOrder>,
@@ -208,4 +223,18 @@ pub enum EscrowError {
     MathOverflow,
     #[msg("Резерв Vault не покрывает выпущенные shares")]
     InvalidVaultBacking,
+    #[msg("Invalid reserve or share supply")]
+    InvalidShareState,
+    #[msg("Amount or output is zero")]
+    ZeroAmount,
+    #[msg("Output is below the approved minimum")]
+    BelowMinimum,
+    #[msg("Reserve is below the recorded balance")]
+    InvalidBacking,
+    #[msg("Arithmetic overflow")]
+    Arithmetic,
+    #[msg("Incorrect UserCard owner or vault")]
+    InvalidCard,
+    #[msg("Insufficient assets or shares")]
+    InsufficientAssets,
 }

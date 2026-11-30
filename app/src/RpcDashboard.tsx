@@ -1,3 +1,4 @@
+import VaultV2Panel from "./VaultV2Panel";
 import ChainLink from "./ChainLink";
 import { useEffect, useMemo, useState } from "react";
 import { useAnchorWallet } from "@solana/wallet-adapter-react";
@@ -681,6 +682,7 @@ export default function RpcDashboard() {
                   </div>
                 )}
               </section>
+              <VaultV2Panel key={network + mintAddress + publicKey} connection={connection} network={network} mint={mintAddress} explorer={explorer} />
               <section className="projects rpc-section">
                 <div className="section-heading">
                   <div>
