@@ -6,6 +6,7 @@ import { formatUnits, parseUnits } from "../../shared/defi";
 import { sendVaultTransaction } from "../../shared/liquidity";
 import { readProgram, safeRpcError, type TestNetwork } from "../../shared/rpc";
 import { buildVaultV2Transaction, loadVaultV2, quoteVaultV2, type VaultV2Snapshot } from "../../shared/vault-v2";
+import VaultClmmControls from "./VaultClmmControls";
 import VaultSwapControls from "./VaultSwapControls";
 import ChainLink from "./ChainLink";
 import rawIdl from "./idl.json";
@@ -47,7 +48,7 @@ export default function VaultV2Panel({ connection, network, mint, explorer }: Pr
   let preview: bigint | null = null;
   let previewB = 0n;
   let parsed = 0n;
-  if (snapshot && amount) {
+  if (snapshot && !snapshot.positionOpen && amount) {
     try {
       parsed = parseUnits(amount, snapshot.decimals);
       if (snapshot.strategy && snapshot.assetsB > 0n && direction === "withdraw" && snapshot.supply > 0n) {
@@ -97,7 +98,7 @@ export default function VaultV2Panel({ connection, network, mint, explorer }: Pr
         <p>Vault PDA <ChainLink value={snapshot.addresses.vault.toBase58()} href={explorer(snapshot.addresses.vault.toBase58(), "address")} /></p>
         <p>Учтённый резерв {formatUnits(snapshot.assets, snapshot.decimals)} · Всего shares {formatUnits(snapshot.supply, snapshot.decimals)} · Мои shares {formatUnits(snapshot.shares, snapshot.decimals)}</p>
         {snapshot.strategy && <p>Учтённый резерв B {formatUnits(snapshot.assetsB, snapshot.strategy.decimalsB)}</p>}
-        {snapshot.assetsB > 0n && <p>Пока Vault держит B, доступны погашение в A/B и обратный Swap.</p>}
+        {snapshot.positionOpen ? <p>Депозиты, погашение и Swap доступны после закрытия CLMM-позиции.</p> : snapshot.assetsB > 0n && <p>Пока Vault держит B, доступны погашение в A/B и обратный Swap.</p>}
         {snapshot.card && <p>UserCard <ChainLink value={snapshot.userCard.toBase58()} href={explorer(snapshot.userCard.toBase58(), "address")} /> · Внесено {formatUnits(BigInt(snapshot.card.depositedA.toString()), snapshot.decimals)} · Выведено {formatUnits(BigInt(snapshot.card.withdrawnA.toString()), snapshot.decimals)}</p>}
         <form className="week13-form" onSubmit={e => { e.preventDefault(); void run(() => transact(direction)); }}>
           <label>Операция Vault V2<select disabled={busy} value={direction} onChange={e => { setDirection(e.target.value === "deposit" ? "deposit" : "withdraw"); setAmount(""); }}>
@@ -109,8 +110,11 @@ export default function VaultV2Panel({ connection, network, mint, explorer }: Pr
         {preview !== null && <p>Минимум получения {formatUnits(preview, snapshot.decimals)} {direction === "deposit" ? "shares" : "A"}
           {snapshot.strategy && direction === "withdraw" && snapshot.assetsB > 0n && <> · {formatUnits(previewB, snapshot.strategy.decimalsB)} B</>}
         </p>}
-        {wallet && owner === activeOperator && <VaultSwapControls key={activeOperator} connection={connection} network={network} idl={idl}
+        {wallet && owner === activeOperator && !snapshot.positionOpen && <VaultSwapControls key={activeOperator} connection={connection} network={network} idl={idl}
           wallet={wallet} snapshot={snapshot} mint={mint} busy={busy} run={run} submit={submit} />}
+        {wallet && owner === activeOperator && snapshot.strategy && <VaultClmmControls key={activeOperator}
+          connection={connection} network={network} idl={idl} wallet={wallet} snapshot={snapshot} mint={mint}
+          busy={busy} explorer={explorer} run={run} submit={submit} />}
       </>}
       {error && <div className="error" role="alert">{error}</div>}
       {notice && <div className="notice" role="status">{notice}</div>}

@@ -4,14 +4,29 @@ use anchor_spl::token::{self, Mint, Token, TokenAccount, TransferChecked};
 pub mod liquidity;
 pub use liquidity::*;
 pub mod vault_v2;
+pub(crate) use vault_v2::{
+    __client_accounts_fund_vault_v2, __client_accounts_initialize_vault_v2,
+    __client_accounts_vault_v2_transfer,
+};
 pub use vault_v2::{FundVaultV2, InitializeVaultV2, VaultV2Transfer};
-pub(crate) use vault_v2::{__client_accounts_fund_vault_v2, __client_accounts_initialize_vault_v2, __client_accounts_vault_v2_transfer};
 
 declare_id!("ojfaRp5p9b8ZyK5VH5VQQQYxTWy8hi3QTorcTHtN19A");
 
 pub mod vault_swap;
+pub(crate) use vault_swap::{
+    __client_accounts_configure_vault_swap, __client_accounts_swap_vault,
+    __client_accounts_withdraw_vault_pair,
+};
 pub use vault_swap::{ConfigureVaultSwap, SwapVault, WithdrawVaultPair};
-pub(crate) use vault_swap::{__client_accounts_configure_vault_swap, __client_accounts_swap_vault, __client_accounts_withdraw_vault_pair};
+
+pub mod vault_clmm;
+pub(crate) use vault_clmm::{
+    __client_accounts_close_vault_position, __client_accounts_configure_vault_clmm,
+    __client_accounts_open_vault_position, __client_accounts_update_vault_position,
+};
+pub use vault_clmm::{
+    CloseVaultPosition, ConfigureVaultClmm, OpenVaultPosition, UpdateVaultPosition,
+};
 
 #[program]
 pub mod trustpay {
@@ -28,10 +43,18 @@ pub mod trustpay {
     pub fn initialize_vault_v2(ctx: Context<InitializeVaultV2>) -> Result<()> {
         vault_v2::initialize(ctx)
     }
-    pub fn deposit_vault_v2(ctx: Context<VaultV2Transfer>, amount: u64, min_shares: u64) -> Result<()> {
+    pub fn deposit_vault_v2(
+        ctx: Context<VaultV2Transfer>,
+        amount: u64,
+        min_shares: u64,
+    ) -> Result<()> {
         vault_v2::deposit(ctx, amount, min_shares)
     }
-    pub fn withdraw_vault_v2(ctx: Context<VaultV2Transfer>, shares: u64, min_assets: u64) -> Result<()> {
+    pub fn withdraw_vault_v2(
+        ctx: Context<VaultV2Transfer>,
+        shares: u64,
+        min_assets: u64,
+    ) -> Result<()> {
         vault_v2::withdraw(ctx, shares, min_assets)
     }
     pub fn fund_vault_v2(ctx: Context<FundVaultV2>, amount: u64) -> Result<()> {
@@ -40,11 +63,50 @@ pub mod trustpay {
     pub fn configure_vault_swap(ctx: Context<ConfigureVaultSwap>) -> Result<()> {
         vault_swap::configure(ctx)
     }
-    pub fn swap_vault(ctx: Context<SwapVault>, a_to_b: bool, amount: u64, minimum: u64, slippage_bps: u16, deadline: i64) -> Result<()> {
+    pub fn swap_vault(
+        ctx: Context<SwapVault>,
+        a_to_b: bool,
+        amount: u64,
+        minimum: u64,
+        slippage_bps: u16,
+        deadline: i64,
+    ) -> Result<()> {
         vault_swap::swap(ctx, a_to_b, amount, minimum, slippage_bps, deadline)
     }
-    pub fn withdraw_vault_pair(ctx: Context<WithdrawVaultPair>, shares: u64, min_a: u64, min_b: u64) -> Result<()> {
+    pub fn withdraw_vault_pair(
+        ctx: Context<WithdrawVaultPair>,
+        shares: u64,
+        min_a: u64,
+        min_b: u64,
+    ) -> Result<()> {
         vault_swap::withdraw_pair(ctx, shares, min_a, min_b)
+    }
+    pub fn configure_vault_clmm(ctx: Context<ConfigureVaultClmm>) -> Result<()> {
+        vault_clmm::configure(ctx)
+    }
+    pub fn open_vault_position(
+        ctx: Context<OpenVaultPosition>,
+        lower: i32,
+        upper: i32,
+        liquidity: u128,
+        max_a: u64,
+        max_b: u64,
+        deadline: i64,
+    ) -> Result<()> {
+        vault_clmm::open(ctx, lower, upper, liquidity, max_a, max_b, deadline)
+    }
+    pub fn update_vault_position(
+        ctx: Context<UpdateVaultPosition>,
+        adding: bool,
+        liquidity: u128,
+        limit_a: u64,
+        limit_b: u64,
+        deadline: i64,
+    ) -> Result<()> {
+        vault_clmm::update(ctx, adding, liquidity, limit_a, limit_b, deadline)
+    }
+    pub fn close_vault_position(ctx: Context<CloseVaultPosition>) -> Result<()> {
+        vault_clmm::close(ctx)
     }
     pub fn create_order(
         ctx: Context<CreateOrder>,
@@ -260,4 +322,10 @@ pub enum EscrowError {
     InvalidSwapLimit,
     #[msg("Unexpected change in strategy reserves")]
     InvalidStrategyDelta,
+    #[msg("Close the Vault CLMM position before issuing or redeeming shares")]
+    PositionActive,
+    #[msg("Vault already has an active CLMM position")]
+    PositionAlreadyOpen,
+    #[msg("Invalid CLMM position, NFT or tick range")]
+    InvalidPosition,
 }

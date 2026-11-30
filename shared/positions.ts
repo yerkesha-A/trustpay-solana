@@ -6,7 +6,7 @@ import { ClmmInstrument, PersonalPositionLayout, TickUtil, TickArrayUtil, Liquid
 import { CLMM_DEVNET, loadClmmMarket, clmmRange, type ClmmMarket } from "./market";
 import { checkSlippage } from "./defi";
 import { week13Transaction } from "./transactions";
-import { ensureTestNetwork } from "./rpc";
+import { ensureTestNetwork, type TestNetwork } from "./rpc";
 export type Position = {
     address: PublicKey;
     nftMint: PublicKey;
@@ -29,8 +29,8 @@ export type PositionQuote = {
     position?: PublicKey;
 };
 const bn = (value: bigint) => new BN(value.toString());
-export async function positionMarket(c: Connection, address: PublicKey) {
-    const m = await loadClmmMarket(c, address);
+export async function positionMarket(c: Connection, address: PublicKey, network: TestNetwork = "devnet") {
+    const m = await loadClmmMarket(c, address, network);
     if (!getPdaPoolId(CLMM_DEVNET, m.state.configId, m.state.mintA, m.state.mintB).publicKey.equals(address))
         throw Error("Некорректный CLMM pool PDA.");
     if (m.state.rewardInfos.some(r => !r.mint.equals(PublicKey.default)))
@@ -110,8 +110,8 @@ export async function clmmBalances(c: Connection, m: ClmmMarket, owner: PublicKe
         return a.amount;
     });
 }
-export async function loadPosition(c: Connection, owner: PublicKey, nftMint: PublicKey): Promise<Position> {
-    await ensureTestNetwork(c, "devnet");
+export async function loadPosition(c: Connection, owner: PublicKey, nftMint: PublicKey, network: TestNetwork = "devnet"): Promise<Position> {
+    await ensureTestNetwork(c, network);
     const address = getPdaPersonalPositionAddress(CLMM_DEVNET, nftMint).publicKey;
     const account = await c.getAccountInfo(address);
     if (!account?.owner.equals(CLMM_DEVNET) || account.data.length !== PersonalPositionLayout.span || account.data.subarray(0, 8).toString("hex") !== "466f967ee60f1975")
@@ -119,7 +119,7 @@ export async function loadPosition(c: Connection, owner: PublicKey, nftMint: Pub
     const state = PersonalPositionLayout.decode(account.data);
     if (!state.nftMint.equals(nftMint))
         throw Error("Некорректный NFT mint позиции.");
-    const nft = await getMint(c, nftMint), ata = await getAccount(c, getAssociatedTokenAddressSync(nftMint, owner));
+    const nft = await getMint(c, nftMint), ata = await getAccount(c, getAssociatedTokenAddressSync(nftMint, owner, true));
     if (nft.decimals !== 0 || nft.supply !== 1n || !ata.owner.equals(owner) || !ata.mint.equals(nftMint) || ata.amount !== 1n || ata.isFrozen)
         throw Error("Кошелёк не владеет NFT позиции.");
     return { address, nftMint, state, owner };

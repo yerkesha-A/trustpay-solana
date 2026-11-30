@@ -136,6 +136,7 @@ pub fn swap(
     deadline: i64,
 ) -> Result<()> {
     let a = ctx.accounts;
+    require!(!a.vault.position_open, EscrowError::PositionActive);
     validate_deadline(deadline)?;
     require!(
         amount > 0 && minimum > 0 && (1..=500).contains(&slippage_bps),
@@ -267,6 +268,7 @@ pub fn withdraw_pair(
 ) -> Result<()> {
     let a = ctx.accounts;
     let base = &mut a.base;
+    require!(!base.vault.position_open, EscrowError::PositionActive);
     require!(
         shares > 0 && shares <= base.user_shares.amount,
         EscrowError::InsufficientAssets

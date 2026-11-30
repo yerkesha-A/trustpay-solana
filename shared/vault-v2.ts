@@ -29,6 +29,10 @@ export function vaultStrategyAddress(programId: PublicKey, vault: PublicKey) {
   return PublicKey.findProgramAddressSync([Buffer.from("vault_strategy"), vault.toBuffer()], programId)[0];
 }
 
+export function vaultClmmAddress(programId: PublicKey, vault: PublicKey) {
+  return PublicKey.findProgramAddressSync([Buffer.from("vault_clmm"), vault.toBuffer()], programId)[0];
+}
+
 export function vaultReserveAddress(programId: PublicKey, vault: PublicKey, mint: PublicKey) {
   return PublicKey.findProgramAddressSync([Buffer.from("vault_reserve"), vault.toBuffer(), mint.toBuffer()], programId)[0];
 }
@@ -38,7 +42,8 @@ export function vaultComputeBudget(units = 300_000) {
     ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 0 })];
 }
 
-type VaultState = { operator: PublicKey; mintA: PublicKey; accountedA: BN; accountedB: BN };
+type VaultState = { operator: PublicKey; mintA: PublicKey; accountedA: BN; accountedB: BN; positionOpen: boolean };
+type Clmm = { vault: PublicKey; pool: PublicKey; nftMint: PublicKey; nextPosition: BN };
 type Strategy = { vault: PublicKey; mintB: PublicKey; cpmmPool: PublicKey };
 type UserCard = { vault: PublicKey; owner: PublicKey; depositedA: BN; withdrawnA: BN; withdrawnB: BN; mintedShares: BN; burnedShares: BN };
 export type VaultV2Snapshot = {
@@ -47,6 +52,8 @@ export type VaultV2Snapshot = {
   card: UserCard | null;
   assets: bigint;
   assetsB: bigint;
+  clmm: Clmm | null;
+  positionOpen: boolean;
   strategy: (Strategy & { decimalsB: number }) | null;
   supply: bigint;
   tokens: bigint;
@@ -62,9 +69,9 @@ export async function loadVaultV2(
   const userTokens = getAssociatedTokenAddressSync(mint, owner);
   const userShares = getAssociatedTokenAddressSync(addresses.shareMint, owner);
   const strategyKey = vaultStrategyAddress(p.programId, addresses.vault);
-  const [vaultInfo, reserveInfo, sharesInfo, cardInfo, tokensInfo, userSharesInfo, strategyInfo] =
+  const [vaultInfo, reserveInfo, sharesInfo, cardInfo, tokensInfo, userSharesInfo, strategyInfo, clmmInfo] =
     await rpcRetry(() => c.getMultipleAccountsInfo([
-      addresses.vault, addresses.reserveA, addresses.shareMint, userCard, userTokens, userShares, strategyKey,
+      addresses.vault, addresses.reserveA, addresses.shareMint, userCard, userTokens, userShares, strategyKey, vaultClmmAddress(p.programId, addresses.vault),
     ]));
   if (!vaultInfo) return null;
   if (!vaultInfo.owner.equals(p.programId) || (cardInfo && !cardInfo.owner.equals(p.programId)))
@@ -92,8 +99,13 @@ export async function loadVaultV2(
       throw Error("Некорректный резерв B.");
     strategy = { ...state, decimalsB: unpackMint(state.mintB, mintInfo).decimals };
   } else if (assetsB !== 0n) throw Error("Отсутствует стратегия Vault.");
+  if (clmmInfo && !clmmInfo.owner.equals(p.programId)) throw Error("Некорректный владелец CLMM Vault.");
+  const clmm = clmmInfo ? p.coder.accounts.decode<Clmm>("vaultClmm", clmmInfo.data) : null;
+  if ((clmm && !clmm.vault.equals(addresses.vault))
+      || Boolean(clmm && !clmm.nftMint.equals(PublicKey.default)) !== vault.positionOpen)
+    throw Error("Некорректное состояние позиции CLMM.");
   return {
-    addresses, userCard, card, assets, assetsB, strategy, supply: shareMint.supply, decimals: shareMint.decimals,
+    addresses, userCard, card, assets, assetsB, strategy, clmm, positionOpen: vault.positionOpen, supply: shareMint.supply, decimals: shareMint.decimals,
     tokens: tokensInfo ? unpackAccount(userTokens, tokensInfo).amount : 0n,
     shares: userSharesInfo ? unpackAccount(userShares, userSharesInfo).amount : 0n,
   };
@@ -102,6 +114,7 @@ export async function loadVaultV2(
 export function quoteVaultV2(data: VaultV2Snapshot, kind: "deposit" | "withdraw", amount: bigint) {
   const { assets, supply } = data;
   if (amount <= 0n) throw Error("Введите положительную сумму.");
+  if (data.positionOpen) throw Error("Сначала закройте CLMM-позицию Vault.");
   if (data.assetsB > 0n) throw Error("Используйте погашение shares в двух токенах.");
   if (kind === "deposit" && supply === 0n && assets === 0n) return amount;
   if (supply === 0n || assets === 0n) throw Error("Некорректное состояние shares.");

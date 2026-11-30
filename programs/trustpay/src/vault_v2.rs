@@ -9,6 +9,7 @@ pub struct VaultV2 {
     pub mint_a: Pubkey,
     pub accounted_a: u64,
     pub accounted_b: u64,
+    pub position_open: bool,
 }
 
 #[account]
@@ -158,6 +159,7 @@ pub(crate) fn transfer_tokens<'info>(
 
 pub fn deposit(ctx: Context<VaultV2Transfer>, amount: u64, min_shares: u64) -> Result<()> {
     let a = ctx.accounts;
+    require!(!a.vault.position_open, VaultV2Error::PositionActive);
     require!(a.vault.accounted_b == 0, VaultV2Error::UsePairWithdrawal);
     let reserve = a.vault.accounted_a;
     let supply = a.share_mint.supply;
@@ -205,6 +207,7 @@ pub fn deposit(ctx: Context<VaultV2Transfer>, amount: u64, min_shares: u64) -> R
 
 pub fn withdraw(ctx: Context<VaultV2Transfer>, shares: u64, min_assets: u64) -> Result<()> {
     let a = ctx.accounts;
+    require!(!a.vault.position_open, VaultV2Error::PositionActive);
     require!(a.vault.accounted_b == 0, VaultV2Error::UsePairWithdrawal);
     let reserve = a.vault.accounted_a;
     validate_backing(a.reserve_a.amount, reserve)?;
@@ -237,6 +240,7 @@ pub fn withdraw(ctx: Context<VaultV2Transfer>, shares: u64, min_assets: u64) -> 
 
 pub fn fund(ctx: Context<FundVaultV2>, amount: u64) -> Result<()> {
     let a = ctx.accounts;
+    require!(!a.vault.position_open, VaultV2Error::PositionActive);
     require!(amount > 0, VaultV2Error::ZeroAmount);
     require!(
         a.share_mint.supply > 0 && a.vault.accounted_a > 0,

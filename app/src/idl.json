@@ -58,6 +58,216 @@
       "args": []
     },
     {
+      "name": "close_vault_position",
+      "discriminator": [
+        32,
+        165,
+        42,
+        114,
+        8,
+        249,
+        19,
+        217
+      ],
+      "accounts": [
+        {
+          "name": "operator",
+          "signer": true,
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "clmm"
+          ]
+        },
+        {
+          "name": "clmm",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  99,
+                  108,
+                  109,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "vault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "authority",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "vault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "nft_mint",
+          "writable": true,
+          "relations": [
+            "clmm"
+          ]
+        },
+        {
+          "name": "nft_account",
+          "writable": true
+        },
+        {
+          "name": "personal_position",
+          "writable": true
+        },
+        {
+          "name": "raydium",
+          "address": "DRayAUgENGQBKVaX8owNhgzkEDyoHTGVEGHVJT1E9pfH"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "configure_vault_clmm",
+      "discriminator": [
+        50,
+        251,
+        66,
+        8,
+        179,
+        200,
+        158,
+        224
+      ],
+      "accounts": [
+        {
+          "name": "operator",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "vault",
+          "relations": [
+            "strategy"
+          ]
+        },
+        {
+          "name": "strategy",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  115,
+                  116,
+                  114,
+                  97,
+                  116,
+                  101,
+                  103,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "vault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "clmm",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  99,
+                  108,
+                  109,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "vault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "configure_vault_swap",
       "discriminator": [
         122,
@@ -1096,6 +1306,415 @@
       "args": []
     },
     {
+      "name": "open_vault_position",
+      "discriminator": [
+        70,
+        116,
+        201,
+        1,
+        77,
+        46,
+        130,
+        145
+      ],
+      "accounts": [
+        {
+          "name": "base",
+          "accounts": [
+            {
+              "name": "operator",
+              "signer": true,
+              "relations": [
+                "vault"
+              ]
+            },
+            {
+              "name": "mint_a",
+              "relations": [
+                "vault"
+              ]
+            },
+            {
+              "name": "mint_b",
+              "relations": [
+                "strategy"
+              ]
+            },
+            {
+              "name": "vault",
+              "writable": true,
+              "relations": [
+                "strategy",
+                "clmm"
+              ]
+            },
+            {
+              "name": "strategy",
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "const",
+                    "value": [
+                      118,
+                      97,
+                      117,
+                      108,
+                      116,
+                      95,
+                      115,
+                      116,
+                      114,
+                      97,
+                      116,
+                      101,
+                      103,
+                      121
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "vault"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "clmm",
+              "writable": true,
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "const",
+                    "value": [
+                      118,
+                      97,
+                      117,
+                      108,
+                      116,
+                      95,
+                      99,
+                      108,
+                      109,
+                      109
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "vault"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "authority",
+              "writable": true,
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "const",
+                    "value": [
+                      118,
+                      97,
+                      117,
+                      108,
+                      116,
+                      95,
+                      97,
+                      117,
+                      116,
+                      104,
+                      111,
+                      114,
+                      105,
+                      116,
+                      121
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "vault"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "share_mint",
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "const",
+                    "value": [
+                      118,
+                      97,
+                      117,
+                      108,
+                      116,
+                      95,
+                      115,
+                      104,
+                      97,
+                      114,
+                      101,
+                      115
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "vault"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "reserve_a",
+              "writable": true,
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "const",
+                    "value": [
+                      118,
+                      97,
+                      117,
+                      108,
+                      116,
+                      95,
+                      114,
+                      101,
+                      115,
+                      101,
+                      114,
+                      118,
+                      101
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "vault"
+                  },
+                  {
+                    "kind": "account",
+                    "path": "mint_a"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "reserve_b",
+              "writable": true,
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "const",
+                    "value": [
+                      118,
+                      97,
+                      117,
+                      108,
+                      116,
+                      95,
+                      114,
+                      101,
+                      115,
+                      101,
+                      114,
+                      118,
+                      101
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "vault"
+                  },
+                  {
+                    "kind": "account",
+                    "path": "mint_b"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "pool",
+              "writable": true,
+              "relations": [
+                "clmm"
+              ]
+            },
+            {
+              "name": "pool_0",
+              "writable": true
+            },
+            {
+              "name": "pool_1",
+              "writable": true
+            },
+            {
+              "name": "lower_array",
+              "writable": true
+            },
+            {
+              "name": "upper_array",
+              "writable": true
+            },
+            {
+              "name": "protocol_position"
+            },
+            {
+              "name": "bitmap",
+              "writable": true,
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "const",
+                    "value": [
+                      112,
+                      111,
+                      111,
+                      108,
+                      95,
+                      116,
+                      105,
+                      99,
+                      107,
+                      95,
+                      97,
+                      114,
+                      114,
+                      97,
+                      121,
+                      95,
+                      98,
+                      105,
+                      116,
+                      109,
+                      97,
+                      112,
+                      95,
+                      101,
+                      120,
+                      116,
+                      101,
+                      110,
+                      115,
+                      105,
+                      111,
+                      110
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "pool"
+                  }
+                ],
+                "program": {
+                  "kind": "account",
+                  "path": "raydium"
+                }
+              }
+            },
+            {
+              "name": "raydium",
+              "address": "DRayAUgENGQBKVaX8owNhgzkEDyoHTGVEGHVJT1E9pfH"
+            },
+            {
+              "name": "token_program",
+              "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+            },
+            {
+              "name": "token_program_2022",
+              "address": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+            }
+          ]
+        },
+        {
+          "name": "nft_mint",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  110,
+                  102,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "base.vault",
+                "account": "ClmmAccounts"
+              },
+              {
+                "kind": "account",
+                "path": "base.clmm.next_position",
+                "account": "ClmmAccounts"
+              }
+            ]
+          }
+        },
+        {
+          "name": "nft_account",
+          "writable": true
+        },
+        {
+          "name": "personal_position",
+          "writable": true
+        },
+        {
+          "name": "metadata",
+          "writable": true
+        },
+        {
+          "name": "rent",
+          "address": "SysvarRent111111111111111111111111111111111"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "metadata_program",
+          "address": "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s"
+        }
+      ],
+      "args": [
+        {
+          "name": "lower",
+          "type": "i32"
+        },
+        {
+          "name": "upper",
+          "type": "i32"
+        },
+        {
+          "name": "liquidity",
+          "type": "u128"
+        },
+        {
+          "name": "max_a",
+          "type": "u64"
+        },
+        {
+          "name": "max_b",
+          "type": "u64"
+        },
+        {
+          "name": "deadline",
+          "type": "i64"
+        }
+      ]
+    },
+    {
       "name": "refund",
       "discriminator": [
         2,
@@ -1603,6 +2222,362 @@
         {
           "name": "slippage_bps",
           "type": "u16"
+        },
+        {
+          "name": "deadline",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "update_vault_position",
+      "discriminator": [
+        66,
+        238,
+        45,
+        11,
+        101,
+        75,
+        126,
+        25
+      ],
+      "accounts": [
+        {
+          "name": "base",
+          "accounts": [
+            {
+              "name": "operator",
+              "signer": true,
+              "relations": [
+                "vault"
+              ]
+            },
+            {
+              "name": "mint_a",
+              "relations": [
+                "vault"
+              ]
+            },
+            {
+              "name": "mint_b",
+              "relations": [
+                "strategy"
+              ]
+            },
+            {
+              "name": "vault",
+              "writable": true,
+              "relations": [
+                "strategy",
+                "clmm"
+              ]
+            },
+            {
+              "name": "strategy",
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "const",
+                    "value": [
+                      118,
+                      97,
+                      117,
+                      108,
+                      116,
+                      95,
+                      115,
+                      116,
+                      114,
+                      97,
+                      116,
+                      101,
+                      103,
+                      121
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "vault"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "clmm",
+              "writable": true,
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "const",
+                    "value": [
+                      118,
+                      97,
+                      117,
+                      108,
+                      116,
+                      95,
+                      99,
+                      108,
+                      109,
+                      109
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "vault"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "authority",
+              "writable": true,
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "const",
+                    "value": [
+                      118,
+                      97,
+                      117,
+                      108,
+                      116,
+                      95,
+                      97,
+                      117,
+                      116,
+                      104,
+                      111,
+                      114,
+                      105,
+                      116,
+                      121
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "vault"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "share_mint",
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "const",
+                    "value": [
+                      118,
+                      97,
+                      117,
+                      108,
+                      116,
+                      95,
+                      115,
+                      104,
+                      97,
+                      114,
+                      101,
+                      115
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "vault"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "reserve_a",
+              "writable": true,
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "const",
+                    "value": [
+                      118,
+                      97,
+                      117,
+                      108,
+                      116,
+                      95,
+                      114,
+                      101,
+                      115,
+                      101,
+                      114,
+                      118,
+                      101
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "vault"
+                  },
+                  {
+                    "kind": "account",
+                    "path": "mint_a"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "reserve_b",
+              "writable": true,
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "const",
+                    "value": [
+                      118,
+                      97,
+                      117,
+                      108,
+                      116,
+                      95,
+                      114,
+                      101,
+                      115,
+                      101,
+                      114,
+                      118,
+                      101
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "vault"
+                  },
+                  {
+                    "kind": "account",
+                    "path": "mint_b"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "pool",
+              "writable": true,
+              "relations": [
+                "clmm"
+              ]
+            },
+            {
+              "name": "pool_0",
+              "writable": true
+            },
+            {
+              "name": "pool_1",
+              "writable": true
+            },
+            {
+              "name": "lower_array",
+              "writable": true
+            },
+            {
+              "name": "upper_array",
+              "writable": true
+            },
+            {
+              "name": "protocol_position"
+            },
+            {
+              "name": "bitmap",
+              "writable": true,
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "const",
+                    "value": [
+                      112,
+                      111,
+                      111,
+                      108,
+                      95,
+                      116,
+                      105,
+                      99,
+                      107,
+                      95,
+                      97,
+                      114,
+                      114,
+                      97,
+                      121,
+                      95,
+                      98,
+                      105,
+                      116,
+                      109,
+                      97,
+                      112,
+                      95,
+                      101,
+                      120,
+                      116,
+                      101,
+                      110,
+                      115,
+                      105,
+                      111,
+                      110
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "pool"
+                  }
+                ],
+                "program": {
+                  "kind": "account",
+                  "path": "raydium"
+                }
+              }
+            },
+            {
+              "name": "raydium",
+              "address": "DRayAUgENGQBKVaX8owNhgzkEDyoHTGVEGHVJT1E9pfH"
+            },
+            {
+              "name": "token_program",
+              "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+            },
+            {
+              "name": "token_program_2022",
+              "address": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+            }
+          ]
+        },
+        {
+          "name": "nft_account"
+        },
+        {
+          "name": "personal_position",
+          "writable": true
+        },
+        {
+          "name": "memo_program",
+          "address": "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"
+        }
+      ],
+      "args": [
+        {
+          "name": "adding",
+          "type": "bool"
+        },
+        {
+          "name": "liquidity",
+          "type": "u128"
+        },
+        {
+          "name": "limit_a",
+          "type": "u64"
+        },
+        {
+          "name": "limit_b",
+          "type": "u64"
         },
         {
           "name": "deadline",
@@ -2311,6 +3286,19 @@
       ]
     },
     {
+      "name": "PersonalPositionState",
+      "discriminator": [
+        70,
+        111,
+        150,
+        126,
+        230,
+        15,
+        25,
+        117
+      ]
+    },
+    {
       "name": "PoolState",
       "discriminator": [
         247,
@@ -2334,6 +3322,19 @@
         58,
         202,
         10
+      ]
+    },
+    {
+      "name": "VaultClmm",
+      "discriminator": [
+        78,
+        5,
+        223,
+        225,
+        241,
+        226,
+        67,
+        244
       ]
     },
     {
@@ -2519,6 +3520,21 @@
       "code": 6022,
       "name": "InvalidStrategyDelta",
       "msg": "Unexpected change in strategy reserves"
+    },
+    {
+      "code": 6023,
+      "name": "PositionActive",
+      "msg": "Close the Vault CLMM position before issuing or redeeming shares"
+    },
+    {
+      "code": 6024,
+      "name": "PositionAlreadyOpen",
+      "msg": "Vault already has an active CLMM position"
+    },
+    {
+      "code": 6025,
+      "name": "InvalidPosition",
+      "msg": "Invalid CLMM position, NFT or tick range"
     }
   ],
   "types": [
@@ -2856,6 +3872,106 @@
       }
     },
     {
+      "name": "PersonalPositionState",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "docs": [
+              "Bump to identify PDA"
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "nft_mint",
+            "docs": [
+              "Mint address of the tokenized position"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "pool_id",
+            "docs": [
+              "The ID of the pool with which this token is connected"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "tick_lower_index",
+            "docs": [
+              "The lower bound tick of the position"
+            ],
+            "type": "i32"
+          },
+          {
+            "name": "tick_upper_index",
+            "docs": [
+              "The upper bound tick of the position"
+            ],
+            "type": "i32"
+          },
+          {
+            "name": "liquidity",
+            "docs": [
+              "The amount of liquidity owned by this position"
+            ],
+            "type": "u128"
+          },
+          {
+            "name": "fee_growth_inside_0_last_x64",
+            "docs": [
+              "The token_0 fee growth of the aggregate position as of the last action on the individual position"
+            ],
+            "type": "u128"
+          },
+          {
+            "name": "fee_growth_inside_1_last_x64",
+            "docs": [
+              "The token_1 fee growth of the aggregate position as of the last action on the individual position"
+            ],
+            "type": "u128"
+          },
+          {
+            "name": "token_fees_owed_0",
+            "docs": [
+              "The fees owed to the position owner in token_0, as of the last computation"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "token_fees_owed_1",
+            "docs": [
+              "The fees owed to the position owner in token_1, as of the last computation"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "reward_infos",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "PositionRewardInfo"
+                  }
+                },
+                3
+              ]
+            }
+          },
+          {
+            "name": "padding",
+            "type": {
+              "array": [
+                "u64",
+                8
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "PoolState",
       "serialization": "bytemuckunsafe",
       "repr": {
@@ -3052,6 +4168,22 @@
       }
     },
     {
+      "name": "PositionRewardInfo",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "growth_inside_last_x64",
+            "type": "u128"
+          },
+          {
+            "name": "reward_amount_owed",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
       "name": "Status",
       "type": {
         "kind": "enum",
@@ -3111,6 +4243,30 @@
       }
     },
     {
+      "name": "VaultClmm",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "nft_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "next_position",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
       "name": "VaultStrategy",
       "type": {
         "kind": "struct",
@@ -3150,6 +4306,10 @@
           {
             "name": "accounted_b",
             "type": "u64"
+          },
+          {
+            "name": "position_open",
+            "type": "bool"
           }
         ]
       }

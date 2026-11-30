@@ -1212,6 +1212,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "raydium-clmm-cpi"
+version = "0.1.0"
+source = "git+https://github.com/raydium-io/raydium-cpi.git?rev=5aeec4b40b09c7f42e28a0f697132b76de872856#5aeec4b40b09c7f42e28a0f697132b76de872856"
+dependencies = [
+ "anchor-lang",
+ "anchor-spl",
+]
+
+[[package]]
 name = "raydium-cpmm-cpi"
 version = "0.1.0"
 source = "git+https://github.com/raydium-io/raydium-cpi.git?rev=5aeec4b40b09c7f42e28a0f697132b76de872856#5aeec4b40b09c7f42e28a0f697132b76de872856"
@@ -2761,6 +2770,8 @@ version = "0.1.0"
 dependencies = [
  "anchor-lang",
  "anchor-spl",
+ "bytemuck",
+ "raydium-clmm-cpi",
  "raydium-cpmm-cpi",
 ]
 

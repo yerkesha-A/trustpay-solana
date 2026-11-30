@@ -88,8 +88,9 @@ export async function loadAmmMarket(
 export async function loadClmmMarket(
   c: Connection,
   address: PublicKey,
+  network: TestNetwork = "devnet",
 ): Promise<ClmmMarket> {
-  await ensureTestNetwork(c, "devnet");
+  await ensureTestNetwork(c, network);
   const result = await rpcRetry(() =>
     c.getMultipleAccountsInfoAndContext([CLMM_DEVNET, address]),
   );
