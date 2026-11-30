@@ -9,6 +9,10 @@ pub(crate) use vault_v2::{__client_accounts_fund_vault_v2, __client_accounts_ini
 
 declare_id!("ojfaRp5p9b8ZyK5VH5VQQQYxTWy8hi3QTorcTHtN19A");
 
+pub mod vault_swap;
+pub use vault_swap::{ConfigureVaultSwap, SwapVault, WithdrawVaultPair};
+pub(crate) use vault_swap::{__client_accounts_configure_vault_swap, __client_accounts_swap_vault, __client_accounts_withdraw_vault_pair};
+
 #[program]
 pub mod trustpay {
     use super::*;
@@ -32,6 +36,15 @@ pub mod trustpay {
     }
     pub fn fund_vault_v2(ctx: Context<FundVaultV2>, amount: u64) -> Result<()> {
         vault_v2::fund(ctx, amount)
+    }
+    pub fn configure_vault_swap(ctx: Context<ConfigureVaultSwap>) -> Result<()> {
+        vault_swap::configure(ctx)
+    }
+    pub fn swap_vault(ctx: Context<SwapVault>, a_to_b: bool, amount: u64, minimum: u64, slippage_bps: u16, deadline: i64) -> Result<()> {
+        vault_swap::swap(ctx, a_to_b, amount, minimum, slippage_bps, deadline)
+    }
+    pub fn withdraw_vault_pair(ctx: Context<WithdrawVaultPair>, shares: u64, min_a: u64, min_b: u64) -> Result<()> {
+        vault_swap::withdraw_pair(ctx, shares, min_a, min_b)
     }
     pub fn create_order(
         ctx: Context<CreateOrder>,
@@ -237,4 +250,14 @@ pub enum EscrowError {
     InvalidCard,
     #[msg("Insufficient assets or shares")]
     InsufficientAssets,
+    #[msg("Use an in-kind withdrawal while the vault holds token B")]
+    UsePairWithdrawal,
+    #[msg("Invalid Raydium pool, mint pair or pool account")]
+    InvalidStrategyPool,
+    #[msg("Invalid or expired strategy deadline")]
+    InvalidStrategyDeadline,
+    #[msg("Invalid swap amount, minimum or slippage")]
+    InvalidSwapLimit,
+    #[msg("Unexpected change in strategy reserves")]
+    InvalidStrategyDelta,
 }

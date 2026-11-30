@@ -8,6 +8,7 @@ pub struct VaultV2 {
     pub operator: Pubkey,
     pub mint_a: Pubkey,
     pub accounted_a: u64,
+    pub accounted_b: u64,
 }
 
 #[account]
@@ -17,6 +18,7 @@ pub struct UserCard {
     pub owner: Pubkey,
     pub deposited_a: u128,
     pub withdrawn_a: u128,
+    pub withdrawn_b: u128,
     pub minted_shares: u128,
     pub burned_shares: u128,
 }
@@ -156,6 +158,7 @@ pub(crate) fn transfer_tokens<'info>(
 
 pub fn deposit(ctx: Context<VaultV2Transfer>, amount: u64, min_shares: u64) -> Result<()> {
     let a = ctx.accounts;
+    require!(a.vault.accounted_b == 0, VaultV2Error::UsePairWithdrawal);
     let reserve = a.vault.accounted_a;
     let supply = a.share_mint.supply;
     validate_backing(a.reserve_a.amount, reserve)?;
@@ -202,6 +205,7 @@ pub fn deposit(ctx: Context<VaultV2Transfer>, amount: u64, min_shares: u64) -> R
 
 pub fn withdraw(ctx: Context<VaultV2Transfer>, shares: u64, min_assets: u64) -> Result<()> {
     let a = ctx.accounts;
+    require!(a.vault.accounted_b == 0, VaultV2Error::UsePairWithdrawal);
     let reserve = a.vault.accounted_a;
     validate_backing(a.reserve_a.amount, reserve)?;
     require!(
@@ -217,17 +221,7 @@ pub fn withdraw(ctx: Context<VaultV2Transfer>, shares: u64, min_assets: u64) -> 
         .ok_or(VaultV2Error::Arithmetic)?;
     accumulate(&mut a.user_card.withdrawn_a, assets)?;
     accumulate(&mut a.user_card.burned_shares, shares)?;
-    token::burn(
-        CpiContext::new(
-            a.token_program.to_account_info(),
-            Burn {
-                mint: a.share_mint.to_account_info(),
-                from: a.user_shares.to_account_info(),
-                authority: a.owner.to_account_info(),
-            },
-        ),
-        shares,
-    )?;
+    burn_shares(a, shares)?;
     let bump = [ctx.bumps.authority];
     let seeds: &[&[u8]] = &[b"vault_authority", vault.as_ref(), &bump];
     transfer_tokens(
@@ -258,5 +252,19 @@ pub fn fund(ctx: Context<FundVaultV2>, amount: u64) -> Result<()> {
         a.donor.to_account_info(),
         amount,
         &[],
+    )
+}
+
+pub(crate) fn burn_shares(a: &VaultV2Transfer, shares: u64) -> Result<()> {
+    token::burn(
+        CpiContext::new(
+            a.token_program.to_account_info(),
+            Burn {
+                mint: a.share_mint.to_account_info(),
+                from: a.user_shares.to_account_info(),
+                authority: a.owner.to_account_info(),
+            },
+        ),
+        shares,
     )
 }

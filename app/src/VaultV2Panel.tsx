@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useAnchorWallet } from "@solana/wallet-adapter-react";
-import { Connection, PublicKey } from "@solana/web3.js";
+import { Connection, PublicKey, type Transaction } from "@solana/web3.js";
 import type { Idl } from "@coral-xyz/anchor";
 import { formatUnits, parseUnits } from "../../shared/defi";
 import { sendVaultTransaction } from "../../shared/liquidity";
 import { readProgram, safeRpcError, type TestNetwork } from "../../shared/rpc";
 import { buildVaultV2Transaction, loadVaultV2, quoteVaultV2, type VaultV2Snapshot } from "../../shared/vault-v2";
+import VaultSwapControls from "./VaultSwapControls";
 import ChainLink from "./ChainLink";
 import rawIdl from "./idl.json";
 
@@ -44,11 +45,16 @@ export default function VaultV2Panel({ connection, network, mint, explorer }: Pr
     setActiveOperator(operatorKey);
   }
   let preview: bigint | null = null;
+  let previewB = 0n;
   let parsed = 0n;
   if (snapshot && amount) {
     try {
       parsed = parseUnits(amount, snapshot.decimals);
-      preview = quoteVaultV2(snapshot, direction, parsed);
+      if (snapshot.strategy && snapshot.assetsB > 0n && direction === "withdraw" && snapshot.supply > 0n) {
+        preview = parsed * snapshot.assets / snapshot.supply;
+        previewB = parsed * snapshot.assetsB / snapshot.supply;
+        if (preview + previewB === 0n) preview = null;
+      } else preview = quoteVaultV2(snapshot, direction, parsed);
     } catch { /* The form stays disabled until the estimate is valid. */ }
   }
   async function transact(kind: "initialize" | "deposit" | "withdraw") {
@@ -57,7 +63,14 @@ export default function VaultV2Panel({ connection, network, mint, explorer }: Pr
     const tx = await buildVaultV2Transaction(
       connection, wallet, idl, network, new PublicKey(activeOperator), new PublicKey(mint),
       kind, parsed, preview ?? 0n,
+      kind === "withdraw" && snapshot?.strategy && snapshot.assetsB > 0n
+        ? { mintB: snapshot.strategy.mintB, minB: previewB } : undefined,
     );
+    await submit(tx);
+  }
+  async function submit(tx: Transaction) {
+    if (!wallet) return;
+    setSignature("");
     await sendVaultTransaction(connection, wallet, tx, setSignature, true);
     setNotice("Транзакция подтверждена.");
     setAmount("");
@@ -83,6 +96,8 @@ export default function VaultV2Panel({ connection, network, mint, explorer }: Pr
       {snapshot && <>
         <p>Vault PDA <ChainLink value={snapshot.addresses.vault.toBase58()} href={explorer(snapshot.addresses.vault.toBase58(), "address")} /></p>
         <p>Учтённый резерв {formatUnits(snapshot.assets, snapshot.decimals)} · Всего shares {formatUnits(snapshot.supply, snapshot.decimals)} · Мои shares {formatUnits(snapshot.shares, snapshot.decimals)}</p>
+        {snapshot.strategy && <p>Учтённый резерв B {formatUnits(snapshot.assetsB, snapshot.strategy.decimalsB)}</p>}
+        {snapshot.assetsB > 0n && <p>Пока Vault держит B, доступны погашение в A/B и обратный Swap.</p>}
         {snapshot.card && <p>UserCard <ChainLink value={snapshot.userCard.toBase58()} href={explorer(snapshot.userCard.toBase58(), "address")} /> · Внесено {formatUnits(BigInt(snapshot.card.depositedA.toString()), snapshot.decimals)} · Выведено {formatUnits(BigInt(snapshot.card.withdrawnA.toString()), snapshot.decimals)}</p>}
         <form className="week13-form" onSubmit={e => { e.preventDefault(); void run(() => transact(direction)); }}>
           <label>Операция Vault V2<select disabled={busy} value={direction} onChange={e => { setDirection(e.target.value === "deposit" ? "deposit" : "withdraw"); setAmount(""); }}>
@@ -91,7 +106,11 @@ export default function VaultV2Panel({ connection, network, mint, explorer }: Pr
           <label>{direction === "deposit" ? "Сумма токенов" : "Количество shares"}<input required inputMode="decimal" value={amount} disabled={busy} onChange={e => setAmount(e.target.value)} /></label>
           <button className="primary" disabled={busy || preview === null || parsed > (direction === "deposit" ? snapshot.tokens : snapshot.shares)}>Подписать операцию Vault V2</button>
         </form>
-        {preview !== null && <p>Минимум получения {formatUnits(preview, snapshot.decimals)} {direction === "deposit" ? "shares" : "токенов"}</p>}
+        {preview !== null && <p>Минимум получения {formatUnits(preview, snapshot.decimals)} {direction === "deposit" ? "shares" : "A"}
+          {snapshot.strategy && direction === "withdraw" && snapshot.assetsB > 0n && <> · {formatUnits(previewB, snapshot.strategy.decimalsB)} B</>}
+        </p>}
+        {wallet && owner === activeOperator && <VaultSwapControls key={activeOperator} connection={connection} network={network} idl={idl}
+          wallet={wallet} snapshot={snapshot} mint={mint} busy={busy} run={run} submit={submit} />}
       </>}
       {error && <div className="error" role="alert">{error}</div>}
       {notice && <div className="notice" role="status">{notice}</div>}

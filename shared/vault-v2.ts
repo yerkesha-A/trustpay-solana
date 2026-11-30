@@ -1,6 +1,6 @@
 import { Buffer } from "buffer";
 import { AnchorProvider, BN, Program, type Idl } from "@coral-xyz/anchor";
-import { Connection, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
+import { ComputeBudgetProgram, Connection, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
 import {
   createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync,
   TOKEN_PROGRAM_ID, unpackAccount, unpackMint,
@@ -25,13 +25,29 @@ export function userCardAddress(programId: PublicKey, vault: PublicKey, owner: P
   )[0];
 }
 
-type VaultState = { operator: PublicKey; mintA: PublicKey; accountedA: BN };
-type UserCard = { vault: PublicKey; owner: PublicKey; depositedA: BN; withdrawnA: BN; mintedShares: BN; burnedShares: BN };
+export function vaultStrategyAddress(programId: PublicKey, vault: PublicKey) {
+  return PublicKey.findProgramAddressSync([Buffer.from("vault_strategy"), vault.toBuffer()], programId)[0];
+}
+
+export function vaultReserveAddress(programId: PublicKey, vault: PublicKey, mint: PublicKey) {
+  return PublicKey.findProgramAddressSync([Buffer.from("vault_reserve"), vault.toBuffer(), mint.toBuffer()], programId)[0];
+}
+
+export function vaultComputeBudget(units = 300_000) {
+  return [ComputeBudgetProgram.setComputeUnitLimit({ units }),
+    ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 0 })];
+}
+
+type VaultState = { operator: PublicKey; mintA: PublicKey; accountedA: BN; accountedB: BN };
+type Strategy = { vault: PublicKey; mintB: PublicKey; cpmmPool: PublicKey };
+type UserCard = { vault: PublicKey; owner: PublicKey; depositedA: BN; withdrawnA: BN; withdrawnB: BN; mintedShares: BN; burnedShares: BN };
 export type VaultV2Snapshot = {
   addresses: ReturnType<typeof vaultV2Addresses>;
   userCard: PublicKey;
   card: UserCard | null;
   assets: bigint;
+  assetsB: bigint;
+  strategy: (Strategy & { decimalsB: number }) | null;
   supply: bigint;
   tokens: bigint;
   shares: bigint;
@@ -45,9 +61,10 @@ export async function loadVaultV2(
   const userCard = userCardAddress(p.programId, addresses.vault, owner);
   const userTokens = getAssociatedTokenAddressSync(mint, owner);
   const userShares = getAssociatedTokenAddressSync(addresses.shareMint, owner);
-  const [vaultInfo, reserveInfo, sharesInfo, cardInfo, tokensInfo, userSharesInfo] =
+  const strategyKey = vaultStrategyAddress(p.programId, addresses.vault);
+  const [vaultInfo, reserveInfo, sharesInfo, cardInfo, tokensInfo, userSharesInfo, strategyInfo] =
     await rpcRetry(() => c.getMultipleAccountsInfo([
-      addresses.vault, addresses.reserveA, addresses.shareMint, userCard, userTokens, userShares,
+      addresses.vault, addresses.reserveA, addresses.shareMint, userCard, userTokens, userShares, strategyKey,
     ]));
   if (!vaultInfo) return null;
   if (!vaultInfo.owner.equals(p.programId) || (cardInfo && !cardInfo.owner.equals(p.programId)))
@@ -62,8 +79,21 @@ export async function loadVaultV2(
       !shareMint.mintAuthority?.equals(addresses.authority) || reserve.amount < assets ||
       (card && (!card.vault.equals(addresses.vault) || !card.owner.equals(owner))))
     throw Error("Некорректная конфигурация Vault V2.");
+  const assetsB = BigInt(vault.accountedB.toString());
+  let strategy: VaultV2Snapshot["strategy"] = null;
+  if (strategyInfo) {
+    if (!strategyInfo.owner.equals(p.programId)) throw Error("Неизвестный владелец стратегии.");
+    const state = p.coder.accounts.decode<Strategy>("vaultStrategy", strategyInfo.data);
+    const reserveB = vaultReserveAddress(p.programId, addresses.vault, state.mintB);
+    const [mintInfo, reserveInfo] = await rpcRetry(() => c.getMultipleAccountsInfo([state.mintB, reserveB]));
+    const token = unpackAccount(reserveB, reserveInfo);
+    if (!state.vault.equals(addresses.vault) || state.mintB.equals(mint) ||
+        !token.owner.equals(addresses.authority) || !token.mint.equals(state.mintB) || token.amount < assetsB)
+      throw Error("Некорректный резерв B.");
+    strategy = { ...state, decimalsB: unpackMint(state.mintB, mintInfo).decimals };
+  } else if (assetsB !== 0n) throw Error("Отсутствует стратегия Vault.");
   return {
-    addresses, userCard, card, assets, supply: shareMint.supply, decimals: shareMint.decimals,
+    addresses, userCard, card, assets, assetsB, strategy, supply: shareMint.supply, decimals: shareMint.decimals,
     tokens: tokensInfo ? unpackAccount(userTokens, tokensInfo).amount : 0n,
     shares: userSharesInfo ? unpackAccount(userShares, userSharesInfo).amount : 0n,
   };
@@ -72,6 +102,7 @@ export async function loadVaultV2(
 export function quoteVaultV2(data: VaultV2Snapshot, kind: "deposit" | "withdraw", amount: bigint) {
   const { assets, supply } = data;
   if (amount <= 0n) throw Error("Введите положительную сумму.");
+  if (data.assetsB > 0n) throw Error("Используйте погашение shares в двух токенах.");
   if (kind === "deposit" && supply === 0n && assets === 0n) return amount;
   if (supply === 0n || assets === 0n) throw Error("Некорректное состояние shares.");
   const output = kind === "deposit" ? amount * supply / assets : amount * assets / supply;
@@ -82,7 +113,7 @@ export function quoteVaultV2(data: VaultV2Snapshot, kind: "deposit" | "withdraw"
 export async function buildVaultV2Transaction(
   c: Connection, wallet: SigningWallet, idl: Idl, network: TestNetwork,
   operator: PublicKey, mint: PublicKey, kind: "initialize" | "deposit" | "withdraw",
-  amount = 0n, minimum = 0n,
+  amount = 0n, minimum = 0n, paired?: { mintB: PublicKey; minB: bigint },
 ): Promise<Transaction> {
   await ensureTestNetwork(c, network);
   const p = new Program(idl, new AnchorProvider(c, wallet, { commitment: "confirmed" }));
@@ -92,20 +123,38 @@ export async function buildVaultV2Transaction(
     if (!wallet.publicKey.equals(operator)) throw Error("Подключите кошелёк оператора Vault.");
     return p.methods.initializeVaultV2().accountsStrict({
       operator, mintA: mint, ...addresses, tokenProgram: TOKEN_PROGRAM_ID, systemProgram,
-    }).transaction();
+    }).preInstructions(vaultComputeBudget()).transaction();
   }
   const owner = wallet.publicKey;
   const userTokens = getAssociatedTokenAddressSync(mint, owner);
   const userShares = getAssociatedTokenAddressSync(addresses.shareMint, owner);
-  if ([amount, minimum].some(value => value <= 0n || value > 2n ** 64n - 1n))
+  if (amount <= 0n || [amount, minimum, paired?.minB ?? 0n].some(value => value < 0n || value > 2n ** 64n - 1n)
+      || (!paired && minimum === 0n))
     throw Error("Сумма вне диапазона u64.");
-  const constructor = kind === "deposit" ? p.methods.depositVaultV2 : p.methods.withdrawVaultV2;
-  return constructor(new BN(amount.toString()), new BN(minimum.toString())).accountsStrict({
+  const accounts = {
     owner, mintA: mint, ...addresses, userTokens, userShares,
     userCard: userCardAddress(p.programId, addresses.vault, owner),
     tokenProgram: TOKEN_PROGRAM_ID, systemProgram,
-  }).preInstructions([
+  };
+  const prepare = [
+    ...vaultComputeBudget(),
     createAssociatedTokenAccountIdempotentInstruction(owner, userTokens, owner, mint),
     createAssociatedTokenAccountIdempotentInstruction(owner, userShares, owner, addresses.shareMint),
-  ]).transaction();
+  ];
+  const bn = (value: bigint) => new BN(value.toString());
+  if (paired) {
+    if (kind !== "withdraw") throw Error("Допускается только погашение в A/B.");
+    const userB = getAssociatedTokenAddressSync(paired.mintB, owner);
+    return p.methods.withdrawVaultPair(bn(amount), bn(minimum), bn(paired.minB)).accountsStrict({
+      base: accounts, mintB: paired.mintB, userB,
+      strategy: vaultStrategyAddress(p.programId, addresses.vault),
+      reserveB: vaultReserveAddress(p.programId, addresses.vault, paired.mintB),
+    }).preInstructions([...prepare,
+      createAssociatedTokenAccountIdempotentInstruction(owner, userB, owner, paired.mintB),
+    ]).transaction();
+  }
+  const method = kind === "deposit"
+    ? p.methods.depositVaultV2(bn(amount), bn(minimum))
+    : p.methods.withdrawVaultV2(bn(amount), bn(minimum));
+  return method.accountsStrict(accounts).preInstructions(prepare).transaction();
 }

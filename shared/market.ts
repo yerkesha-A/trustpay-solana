@@ -11,7 +11,7 @@ import {
   LiquidityMathUtil,
 } from "@raydium-io/raydium-sdk-v2";
 import { loadPool, checkSlippage, type Pool } from "./defi";
-import { ensureTestNetwork, rpcRetry } from "./rpc";
+import { ensureTestNetwork, rpcRetry, type TestNetwork } from "./rpc";
 
 const D = Decimal.clone({ precision: 70 });
 const dec = (n: string | number | bigint) => new D(n.toString());
@@ -57,9 +57,10 @@ export type Market = AmmMarket | ClmmMarket;
 export async function loadAmmMarket(
   c: Connection,
   address: PublicKey,
+  network: TestNetwork = "devnet",
 ): Promise<AmmMarket> {
-  await ensureTestNetwork(c, "devnet");
-  const pool = await rpcRetry(() => loadPool(c, address));
+  await ensureTestNetwork(c, network);
+  const pool = await rpcRetry(() => loadPool(c, address, network === "localnet"));
   const info = await rpcRetry(() => c.getAccountInfo(pool.state.configId));
   if (
     !info ||
