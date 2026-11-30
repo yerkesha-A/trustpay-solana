@@ -160,7 +160,7 @@ export default function DeFiPanel() {
     <div className="defi">
       <div className="intro">
         <div>
-          <div className="eyebrow">НЕДЕЛЯ 9 · RAYDIUM CPMM</div>
+          <div className="eyebrow">SOLANA · RAYDIUM CPMM</div>
           <h1>
             Ликвидность Raydium<span>.</span>
           </h1>
@@ -255,8 +255,7 @@ export default function DeFiPanel() {
               {busy ? "Проверяем пул в Devnet…" : "Выберите пул"}
             </h3>
             <p>
-              Введите адрес CPMM-пула Devnet. Настройка пула описана в
-              docs/week09.md.
+              Введите адрес CPMM-пула Devnet.
             </p>
           </div>
         ) : (

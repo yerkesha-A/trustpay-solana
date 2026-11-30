@@ -166,6 +166,22 @@ describe("Week10 RPC unit checks (mocked transport, not blockchain evidence)", (
     expect(actions[0].actor).eq(key.toBase58());
     expect(actions[0].mint).eq(key.toBase58());
   });
+  it("classifies Mock USD payment and atomic rebalance instructions in history", () => {
+    const program = readProgram(new Connection("http://127.0.0.1:8899"),
+      JSON.parse(readFileSync("app/src/idl.json", "utf8")));
+    const zero = new BN(0), one = new BN(1);
+    const instructions = [
+      program.coder.instruction.encode("createMockUsdPayment", { id: one, amount: one, title: "Payment" }),
+      program.coder.instruction.encode("rebalance", { args: {
+        lower: 0, upper: 60, oldLiquidity: one, liquidity: one, minA: zero, minB: zero,
+        maxA: one, maxB: one, deadline: one,
+      }}),
+    ].map(data => ({ programId: program.programId, data: utils.bytes.bs58.encode(data), accounts: [] }));
+    const tx = { transaction: { message: { instructions } } } as unknown as ParsedTransactionWithMeta;
+    const actions = transactionActions(tx, program);
+    expect(actions.map(action => action.kind)).deep.eq(["escrow", "vault"]);
+    expect(actions[0].amount).eq("1");
+  });
   it("deduplicates genuine signature records and marks missing transaction details", async () => {
     const row = {
       signature: "unit-signature-not-on-chain",

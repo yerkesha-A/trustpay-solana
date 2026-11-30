@@ -8,7 +8,7 @@ const {CLMM_DEVNET}=require('../shared/market.ts');
 const c=new Connection('https://api.devnet.solana.com',{commitment:'finalized',fetch:require('./devnet-fetch.cjs'),disableRetryOnRateLimit:true});
 await ensureTestNetwork(c,'devnet');
 const evidence={network:'devnet',checkedAt:new Date().toISOString(),manualPhantom:'not verified for week13',transactionsSent:0,transactions:[]};
-for(const file of ['docs/week13-clmm-evidence.json','docs/week13-payments-evidence.json']){
+for(const file of ['.anchor/week13-clmm-evidence.json','.anchor/week13-payments-evidence.json']){
  const data=JSON.parse(readFileSync(file,'utf8'));assert.equal(data.status,'passed');
  for(const op of data.operations.filter(x=>x.status==='confirmed')){
   const status=(await c.getSignatureStatuses([op.signature],{searchTransactionHistory:true})).value[0];assert.equal(status?.confirmationStatus,'finalized');assert.equal(status.err,null);
@@ -21,5 +21,5 @@ for(const file of ['docs/week13-clmm-evidence.json','docs/week13-payments-eviden
   evidence.transactions.push({operation:op.operation,signature:op.signature,status:'finalized',slot:tx.slot,feeLamports:tx.meta.fee,programs,tokenChanges:changes});
  }
 }
-writeFileSync('docs/week13-chain-verification.json',JSON.stringify(evidence,null,2)+'\n');
+writeFileSync('.anchor/week13-chain-verification.json',JSON.stringify(evidence,null,2)+'\n');
 console.log('PASS:',evidence.transactions.length,'finalized Devnet transactions, signatures/metadata verified; no transactions sent');

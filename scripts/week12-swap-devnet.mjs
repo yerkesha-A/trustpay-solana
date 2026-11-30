@@ -12,7 +12,7 @@ if (process.env.TRUSTPAY_SWAP_DEVNET !== '1') throw Error('Set TRUSTPAY_SWAP_DEV
 const c = new Connection('https://api.devnet.solana.com', { commitment:'confirmed', disableRetryOnRateLimit:true, fetch:require('./devnet-fetch.cjs') });
 const payer = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync('.anchor/week09-wallet.json','utf8'))));
 const evidence = { network:'devnet', checkedAt:new Date().toISOString(), owner:payer.publicKey.toBase58(), pool:MARKET_POOLS[0].address, transactions:[] };
-const save = () => writeFileSync('docs/week12-swap-evidence.json', JSON.stringify(evidence,null,2)+'\n');
+const save = () => writeFileSync('.anchor/week12-swap-evidence.json', JSON.stringify(evidence,null,2)+'\n');
 try {
   for (const reverse of [false,true]) {
     const market = await loadAmmMarket(c,new PublicKey(MARKET_POOLS[0].address));

@@ -80,7 +80,7 @@ try {
   evidence.status='passed';
 } catch(e) { evidence.status='failed'; evidence.error=String(e); process.exitCode=1; console.error(e); }
 finally {
-  writeFileSync('docs/week12-security-evidence.json',JSON.stringify(evidence,null,2)+'\n');
+  writeFileSync('.anchor/week12-security-evidence.json',JSON.stringify(evidence,null,2)+'\n');
   c._rpcWebSocket.close();
   if(child.exitCode === null && !spawnError) {
     child.kill('SIGINT');

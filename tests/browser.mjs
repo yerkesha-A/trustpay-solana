@@ -3,7 +3,8 @@ import { chromium } from "playwright";
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
-mkdirSync(".anchor/browser", { recursive: true });
+const output = process.env.TRUSTPAY_QA_OUTPUT || ".anchor/browser";
+mkdirSync(output, { recursive: true });
 const require = createRequire(`${process.cwd()}/package.json`);
 const { Connection, Keypair, Transaction } = require("@solana/web3.js");
 const {
@@ -143,7 +144,7 @@ try {
     initialBalance,
   );
   await customer.screenshot({
-    path: ".anchor/browser/funded.png",
+    path: `${output}/funded.png`,
     fullPage: true,
   });
   await freelancer
@@ -185,7 +186,7 @@ try {
   await customer.locator(".history li").first().waitFor();
   assert((await customer.locator(".history li").count()) >= 3);
   await customer.screenshot({
-    path: ".anchor/browser/paid-history.png",
+    path: `${output}/paid-history.png`,
     fullPage: true,
   });
   await customer.getByRole("button", { name: "Закрыть", exact: true }).click();
@@ -219,7 +220,7 @@ try {
     900_000_000n,
   );
   await customer.screenshot({
-    path: ".anchor/browser/refunded.png",
+    path: `${output}/refunded.png`,
     fullPage: true,
   });
   for (const width of [768, 390, 320]) {
@@ -228,7 +229,7 @@ try {
       `Horizontal overflow at ${width}px`);
   }
   await customer.setViewportSize({ width: 390, height: 844 });
-  await customer.screenshot({ path: ".anchor/browser/week14-mobile.png", fullPage: true });
+  await customer.screenshot({ path: `${output}/week14-mobile.png`, fullPage: true });
   await customer.locator(".header-actions .wallet-adapter-button-trigger").click();
   await customer.getByRole("menuitem", { name: "Disconnect", exact: true }).click();
   await customer.getByRole("heading", { name: "Кошелёк не подключён", exact: true }).waitFor();

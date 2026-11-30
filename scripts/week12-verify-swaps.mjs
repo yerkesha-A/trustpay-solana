@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const { Connection } = require('@solana/web3.js');
 const c = new Connection('https://api.devnet.solana.com', { commitment:'finalized', fetch:require('./devnet-fetch.cjs'), disableRetryOnRateLimit:true });
 assert.equal(await c.getGenesisHash(), 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG');
-const previous = JSON.parse(readFileSync('docs/week12-swap-evidence.json','utf8'));
+const previous = JSON.parse(readFileSync('.anchor/week12-swap-evidence.json','utf8'));
 const evidence = { checkedAt:new Date().toISOString(), network:'devnet', transactionsSent:0, transactions:[] };
 for (const row of previous.transactions) {
   const status = (await c.getSignatureStatuses([row.signature], { searchTransactionHistory:true })).value[0];
@@ -21,5 +21,5 @@ for (const row of previous.transactions) {
   assert(balances.some(b => BigInt(b.change) >= BigInt(row.minimum)));
   evidence.transactions.push({ signature:row.signature, confirmationStatus:status.confirmationStatus, slot:tx.slot, balances });
 }
-writeFileSync('docs/week12-swap-reverification.json', JSON.stringify(evidence,null,2)+'\n');
+writeFileSync('.anchor/week12-swap-reverification.json', JSON.stringify(evidence,null,2)+'\n');
 console.log('PASS: two existing swaps finalized, exact input and minimum output rechecked; no transactions sent');

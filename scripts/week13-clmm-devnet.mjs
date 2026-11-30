@@ -13,7 +13,7 @@ if(process.env.TRUSTPAY_WEEK13_DEVNET!=='1')throw Error('Set TRUSTPAY_WEEK13_DEV
 const c=new Connection('https://api.devnet.solana.com',{commitment:'confirmed',fetch:require('./devnet-fetch.cjs'),disableRetryOnRateLimit:true});
 const payer=Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync('.anchor/week09-wallet.json','utf8')))),wallet=new Wallet(payer);
 const evidence={network:'devnet',checkedAt:new Date().toISOString(),owner:payer.publicKey.toBase58(),pool:WEEK13.pool,operations:[]};
-const save=()=>writeFileSync('docs/week13-clmm-evidence.json',JSON.stringify(evidence,null,2)+'\n');
+const save=()=>writeFileSync('.anchor/week13-clmm-evidence.json',JSON.stringify(evidence,null,2)+'\n');
 let nftMint;
 try{
  let m=await positionMarket(c,new PublicKey(WEEK13.pool));

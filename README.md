@@ -1,31 +1,38 @@
 # TrustPay
 
-TrustPay — escrow для фрилансеров. Заказчик резервирует оплату в SPL-токенах и выплачивает её после приёмки. Проект работает на Solana Devnet и Localnet.
+TrustPay — escrow для оплаты фрилансеров тестовыми SPL-токенами на Solana. Заказчик резервирует оплату до приёмки работы. Возврат требует согласия исполнителя.
 
-- SPL-оплата и тестовый Mock USD. Создание заказа, сдача работы, выплата и согласованный возврат.
+- Escrow для SPL-токенов и отдельные инструкции для Mock USD.
 - Балансы, статусы заказов и история транзакций.
-- Отдельный Liquidity Vault, Raydium Swap и управление CLMM-позициями.
+- Отдельные Vault V1 и V2. В V2 доли рассчитываются пропорционально активам, операции владельца записываются в UserCard PDA.
+- Vault V2 хранит пару токенов A/B, выполняет Raydium CPMM swap и управляет CLMM-позициями через CPI. Оператор может сменить диапазон одной транзакцией. Погашение долей в A/B доступно после закрытия позиции.
 
-**Стек** · React, TypeScript, Vite, Phantom, Rust, Anchor, Solana SPL Token и Raydium. Тесты на Mocha и Playwright.
+**Стек** · Rust, Anchor, Solana SPL Token, Raydium, React, TypeScript, Vite и Phantom.
+
+Программа и PDA находятся в `programs/trustpay/`. Интерфейс в `app/`, расчёты и сборка транзакций в `shared/`, тесты в `tests/`. Резервы Vault отделены от escrow.
 
 ## Запуск
 
-Нужны Node.js 22.18+, npm и Phantom. Для Devnet создайте `app/.env.local`.
-
-```dotenv
-VITE_NETWORK=devnet
-VITE_RPC_URL=https://api.devnet.solana.com
-VITE_PROGRAM_ID=ojfaRp5p9b8ZyK5VH5VQQQYxTWy8hi3QTorcTHtN19A
-VITE_TEST_MINT=5LEMrHKh1Z8a6qsj1BNYNzBpjq1PeVaDVxW1kMHGqnRY
-VITE_LIQUIDITY_MINT=2CLKeMqA9MJxitEwYZi1bXmQx14QXS3gCm5xSHSs5SDf
-VITE_DEFI_POOL_ID=8biZWzVLXx9AC5N2c3mJjbeGLGMRJzuDksCSibnvHsB3
-```
+Нужны Node.js 22.18+, npm и Phantom с включённым Devnet.
 
 ```sh
 npm ci
+cp .env.example app/.env.local
 npm run dev -w app
 ```
 
-Откройте `http://127.0.0.1:5173` и подключите Phantom. Для Localnet задайте `VITE_NETWORK=localnet`, `VITE_RPC_URL=http://127.0.0.1:8899` и ID локальной программы, совпадающий с IDL. Raydium и функции Week 13 используют Devnet. [.env.example](.env.example)
+Откройте `http://127.0.0.1:5173` и подключите Phantom. Для подписи нужны тестовые SOL. Mock USD используется только в Devnet. При первой ребалансировке подготовьте таблицу адресов в интерфейсе Vault, затем выберите диапазон и подпишите операцию.
 
-[Demo Day и результаты тестов](docs/week15.md) · [Ограничения](docs/week14.md#ограничения)
+```sh
+npm run build
+```
+
+Для локальной сборки программы и тестов нужны Solana CLI 2.1 и Anchor 0.31.1. Создайте локальный ключ один раз и запустите тесты.
+
+```sh
+mkdir -p .anchor
+solana-keygen new --outfile .anchor/local-wallet.json
+anchor test
+```
+
+Для локального escrow в интерфейсе задайте `VITE_NETWORK=localnet`, `VITE_RPC_URL=http://127.0.0.1:8899` и Program ID из `app/src/idl.json`.

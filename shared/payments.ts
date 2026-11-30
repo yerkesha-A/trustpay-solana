@@ -63,7 +63,7 @@ export async function buildPayment(c: Connection, wallet: PaymentWallet, idl: Id
         throw Error("Недостаточно свободных Mock USD.");
     const [order] = PublicKey.findProgramAddressSync([Buffer.from("order"), wallet.publicKey.toBuffer(), id.toArrayLike(Buffer, "le", 8)], TRUSTPAY_PROGRAM);
     const [vault] = PublicKey.findProgramAddressSync([Buffer.from("vault"), order.toBuffer()], TRUSTPAY_PROGRAM);
-    const instruction = await paymentProgram(c, wallet, idl).methods.createOrder(id, new BN(amount.toString()), title).accountsStrict({
+    const instruction = await paymentProgram(c, wallet, idl).methods.createMockUsdPayment(id, new BN(amount.toString()), title).accountsStrict({
         client: wallet.publicKey, freelancer: worker, mint, order, vault, source: getAssociatedTokenAddressSync(mint, wallet.publicKey), tokenProgram: TOKEN_PROGRAM_ID, systemProgram: SystemProgram.programId,
     }).instruction();
     return { transaction: week13Transaction().add(instruction), order };
@@ -89,9 +89,9 @@ export async function buildPaymentAction(c: Connection, wallet: PaymentWallet, i
         throw Error("Некорректный order PDA.");
     assertPaymentAction(a, wallet.publicKey, action);
     if (action === "submitWork" || action === "allowCancel")
-        return week13Transaction().add(await p.methods[action]().accountsStrict({ freelancer: wallet.publicKey, order: address }).instruction());
+        return week13Transaction().add(await p.methods[action === "submitWork" ? "submitMockUsdWork" : "allowMockUsdCancel"]().accountsStrict({ freelancer: wallet.publicKey, order: address }).instruction());
     const recipient = action === "release" ? a.freelancer : a.client;
     const destination = getAssociatedTokenAddressSync(a.mint, recipient);
     const [vault] = PublicKey.findProgramAddressSync([Buffer.from("vault"), address.toBuffer()], TRUSTPAY_PROGRAM);
-    return week13Transaction().add(createAssociatedTokenAccountIdempotentInstruction(wallet.publicKey, destination, recipient, a.mint), await p.methods[action]().accountsStrict({ client: wallet.publicKey, order: address, mint: a.mint, vault, destination, tokenProgram: TOKEN_PROGRAM_ID }).instruction());
+    return week13Transaction().add(createAssociatedTokenAccountIdempotentInstruction(wallet.publicKey, destination, recipient, a.mint), await p.methods[action === "release" ? "releaseMockUsdPayment" : "refundMockUsdPayment"]().accountsStrict({ client: wallet.publicKey, order: address, mint: a.mint, vault, destination, tokenProgram: TOKEN_PROGRAM_ID }).instruction());
 }

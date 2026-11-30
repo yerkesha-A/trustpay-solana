@@ -47,4 +47,4 @@ for(const row of rows){
  break;
 }
 assert(evidence,'No finalized matching manual Phantom swap found');
-writeFileSync('docs/week12-phantom-success.json',JSON.stringify(evidence,null,2)+'\n');console.log(JSON.stringify(evidence,null,2));
+writeFileSync('.anchor/week12-phantom-success.json',JSON.stringify(evidence,null,2)+'\n');console.log(JSON.stringify(evidence,null,2));

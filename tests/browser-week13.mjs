@@ -4,16 +4,18 @@ import {mkdirSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const require=createRequire(import.meta.url);
 const {PublicKey}=require('@solana/web3.js');
+const idl=require('../app/src/idl.json');
 const pacedFetch=require('../scripts/devnet-fetch.cjs');
 const owner=new PublicKey('2mxYEEpyuuo1msxRXGB4wWNqeCeaPSrcywcw2Qq7tEab');
 const browser=await chromium.launch({channel:'chrome',headless:true});
-const output = process.env.TRUSTPAY_QA_OUTPUT || 'docs';
+const output = process.env.TRUSTPAY_QA_OUTPUT || '.anchor/browser';
 mkdirSync(`${output}/screenshots`,{recursive:true});
 try{
  const context=await browser.newContext({viewport:{width:1440,height:1000}});
  await context.addInitScript(bytes=>{
   window.__week13Requests=[];
-  const wallet={isPhantom:true,isConnected:false,publicKey:{toBytes:()=>Uint8Array.from(bytes)},on(){},off(){},async connect(){wallet.isConnected=true;return{publicKey:wallet.publicKey};},async disconnect(){wallet.isConnected=false;},async signTransaction(tx){window.__week13Requests.push({programs:tx.instructions.map(ix=>ix.programId.toBase58()),payer:tx.feePayer.toBase58(),signatures:tx.signatures.map(s=>({key:s.publicKey.toBase58(),present:!!s.signature}))});throw Error('Manual approval required (QA provider)');},async signAllTransactions(){throw Error('QA provider');}};
+  const wallet={isPhantom:true,isConnected:false,publicKey:{toBytes:()=>Uint8Array.from(bytes)},on(){},off(){},async connect(){wallet.isConnected=true;return{publicKey:wallet.publicKey};},async disconnect(){wallet.isConnected=false;},async signTransaction(tx){window.__week13Requests.push({programs:tx.instructions.map(ix=>ix.programId.toBase58()),trustPayData:tx.instructions
+   .filter(ix=>ix.programId.toBase58()==='ojfaRp5p9b8ZyK5VH5VQQQYxTWy8hi3QTorcTHtN19A').map(ix=>Array.from(ix.data.slice(0,8))),payer:tx.feePayer.toBase58(),signatures:tx.signatures.map(s=>({key:s.publicKey.toBase58(),present:!!s.signature}))});throw Error('Manual approval required (QA provider)');},async signAllTransactions(){throw Error('QA provider');}};
   window.phantom={solana:wallet};
  },Array.from(owner.toBytes()));
  await context.route('https://api.devnet.solana.com/**',async route=>{
@@ -48,7 +50,7 @@ try{
  await page.getByRole('alert').filter({hasText:'Manual approval required'}).waitFor();
  const requests=await page.evaluate(()=>window.__week13Requests);
  assert.equal(requests.length,2);
- assert(requests[0].programs.includes('ojfaRp5p9b8ZyK5VH5VQQQYxTWy8hi3QTorcTHtN19A'));
+ assert.deepEqual(requests[0].trustPayData,[idl.instructions.find(ix=>ix.name==='create_mock_usd_payment').discriminator]);
  assert(requests[1].programs.includes('DRayAUgENGQBKVaX8owNhgzkEDyoHTGVEGHVJT1E9pfH'));
  assert(!requests[1].programs.includes('ojfaRp5p9b8ZyK5VH5VQQQYxTWy8hi3QTorcTHtN19A'));
  assert(requests[1].signatures.some(s=>s.key!==owner.toBase58()&&s.present));

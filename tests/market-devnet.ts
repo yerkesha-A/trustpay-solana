@@ -1,5 +1,5 @@
 import { expect } from "chai";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { Connection, PublicKey } from "@solana/web3.js";
 import { unpackAccount, getMint } from "@solana/spl-token";
 import {
@@ -27,8 +27,9 @@ const enabled = process.env.TRUSTPAY_WEEK11_DEVNET === "1";
       transactionsSent: 0,
     };
     after(() => {
+      mkdirSync(".anchor", { recursive: true });
       writeFileSync(
-        "docs/week11-devnet-evidence.json",
+        ".anchor/week11-devnet-evidence.json",
         JSON.stringify(
           evidence,
           (_key, value) =>

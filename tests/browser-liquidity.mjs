@@ -195,7 +195,7 @@ try {
   assert.equal(await page.getByTestId("market-price").count(), 0);
   assert.deepEqual(errors, []);
   writeFileSync(
-    "docs/week11-browser-evidence.json",
+    ".anchor/week11-browser-evidence.json",
     JSON.stringify(
       {
         network: "devnet",

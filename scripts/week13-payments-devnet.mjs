@@ -15,7 +15,7 @@ const worker=Keypair.generate();
 writeFileSync('.anchor/week13-test-worker.json',JSON.stringify(Array.from(worker.secretKey)),{mode:0o600});
 const clientWallet=new Wallet(payer),workerWallet=new Wallet(worker),idl=JSON.parse(readFileSync('app/src/idl.json','utf8'));
 const evidence={network:'devnet',checkedAt:new Date().toISOString(),mockStablecoin:true,reserveBacking:false,mint:WEEK13.stableMint,client:payer.publicKey.toBase58(),worker:worker.publicKey.toBase58(),operations:[]};
-const save=()=>writeFileSync('docs/week13-payments-evidence.json',JSON.stringify(evidence,null,2)+'\n');
+const save=()=>writeFileSync('.anchor/week13-payments-evidence.json',JSON.stringify(evidence,null,2)+'\n');
 const send=async(operation,wallet,tx)=>{
  const row={operation,status:'pending'};evidence.operations.push(row);save();
  const signature=await sendWeek13Transaction(c,wallet,tx,[],s=>{row.signature=s;save();});row.status='confirmed';save();console.log(operation,signature);

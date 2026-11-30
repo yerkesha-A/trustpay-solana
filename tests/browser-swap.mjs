@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-const output = process.env.TRUSTPAY_QA_OUTPUT || 'docs';
+const output = process.env.TRUSTPAY_QA_OUTPUT || '.anchor/browser';
 mkdirSync(`${output}/screenshots`, { recursive:true });
 const browser = await chromium.launch({ channel:'chrome', headless:true });
 try {

@@ -315,7 +315,7 @@ export default function RpcDashboard() {
     );
     if (
       order &&
-      ["createOrder", "release", "refund"].includes(item.instruction || "")
+      ["createOrder", "release", "refund", "releaseMockUsdPayment", "refundMockUsdPayment"].includes(item.instruction || "")
     )
       return (
         item.name +
@@ -365,7 +365,7 @@ export default function RpcDashboard() {
     <div className="rpc-dashboard">
       <div className="intro">
         <div>
-          <div className="eyebrow">НЕДЕЛЯ 10 · CPI + BLOCKCHAIN DATA</div>
+          <div className="eyebrow">SOLANA · RPC</div>
           <h1>
             Ваши средства. Прозрачно<span>.</span>
           </h1>

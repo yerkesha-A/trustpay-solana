@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useAnchorWallet } from "@solana/wallet-adapter-react";
-import { Connection, PublicKey, type Transaction } from "@solana/web3.js";
+import { Connection, PublicKey, VersionedTransaction, type Transaction } from "@solana/web3.js";
 import type { Idl } from "@coral-xyz/anchor";
 import { formatUnits, parseUnits } from "../../shared/defi";
-import { sendVaultTransaction } from "../../shared/liquidity";
+import { sendVaultTransaction, sendVersionedVaultTransaction } from "../../shared/liquidity";
 import { readProgram, safeRpcError, type TestNetwork } from "../../shared/rpc";
 import { buildVaultV2Transaction, loadVaultV2, quoteVaultV2, type VaultV2Snapshot } from "../../shared/vault-v2";
 import VaultClmmControls from "./VaultClmmControls";
@@ -69,10 +69,12 @@ export default function VaultV2Panel({ connection, network, mint, explorer }: Pr
     );
     await submit(tx);
   }
-  async function submit(tx: Transaction) {
+  async function submit(tx: Transaction | VersionedTransaction) {
     if (!wallet) return;
     setSignature("");
-    await sendVaultTransaction(connection, wallet, tx, setSignature, true);
+    if (tx instanceof VersionedTransaction)
+      await sendVersionedVaultTransaction(connection, wallet, tx, setSignature, network);
+    else await sendVaultTransaction(connection, wallet, tx, setSignature, true);
     setNotice("Транзакция подтверждена.");
     setAmount("");
     await refresh(activeOperator);

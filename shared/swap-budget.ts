@@ -1,6 +1,6 @@
 import { ComputeBudgetProgram } from "@solana/web3.js";
 
-// Set fees before signing. The ATA + swap simulation used about 38k CU.
+// Set the compute budget before wallet approval.
 export const SWAP_COMPUTE_UNIT_LIMIT = 200_000;
 export const SWAP_COMPUTE_UNIT_PRICE = 0n; // micro-lamports per CU
 export function swapComputeBudgetInstructions() {

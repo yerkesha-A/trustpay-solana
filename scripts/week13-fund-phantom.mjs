@@ -24,6 +24,6 @@ try{
  else{
   const sig=await sendWeek13Transaction(c,new Wallet(payer),tx);
   const evidence={network:'devnet',owner:owner.toBase58(),signature:sig,purpose:'test funding only; not a Phantom payment or CLMM signature',targetSol:0.1,targetMockTokensEach:'10'};
-  writeFileSync('docs/week13-phantom-funding.json',JSON.stringify(evidence,null,2)+'\n');console.log(JSON.stringify(evidence,null,2));
+  writeFileSync('.anchor/week13-phantom-funding.json',JSON.stringify(evidence,null,2)+'\n');console.log(JSON.stringify(evidence,null,2));
  }
 }finally{c._rpcWebSocket.close();}

@@ -143,6 +143,56 @@ pub struct CloseVaultPosition<'info> {
     pub token_program: Program<'info, Token>,
 }
 
+#[derive(AnchorSerialize, AnchorDeserialize, Clone)]
+pub struct RebalanceArgs {
+    pub lower: i32,
+    pub upper: i32,
+    pub old_liquidity: u128,
+    pub liquidity: u128,
+    pub min_a: u64,
+    pub min_b: u64,
+    pub max_a: u64,
+    pub max_b: u64,
+    pub deadline: i64,
+}
+
+#[derive(Accounts)]
+pub struct RebalanceVaultPosition<'info> {
+    pub base: ClmmAccounts<'info>,
+    #[account(mut, address = base.clmm.nft_mint)]
+    pub old_nft_mint: Box<Account<'info, Mint>>,
+    #[account(mut, token::authority = base.authority, token::mint = old_nft_mint)]
+    pub old_nft_account: Box<Account<'info, TokenAccount>>,
+    #[account(mut)]
+    pub old_position: Box<Account<'info, PersonalPositionState>>,
+    /// CHECK: Fresh mint PDA signed by TrustPay.
+    #[account(mut, seeds = [b"vault_nft", base.vault.key().as_ref(), &base.clmm.next_position.to_le_bytes()],
+        bump, owner = System::id())]
+    pub nft_mint: UncheckedAccount<'info>,
+    /// CHECK: Validated as the authority's canonical ATA.
+    #[account(mut)]
+    pub nft_account: UncheckedAccount<'info>,
+    /// CHECK: Validated as Raydium's personal position PDA.
+    #[account(mut)]
+    pub personal_position: UncheckedAccount<'info>,
+    /// CHECK: Validated against the new lower tick.
+    #[account(mut)]
+    pub new_lower_array: UncheckedAccount<'info>,
+    /// CHECK: Validated against the new upper tick.
+    #[account(mut)]
+    pub new_upper_array: UncheckedAccount<'info>,
+    /// CHECK: Validated against the new range.
+    pub new_protocol_position: UncheckedAccount<'info>,
+    /// CHECK: Validated as the new NFT metadata PDA.
+    #[account(mut)]
+    pub metadata: UncheckedAccount<'info>,
+    pub rent: Sysvar<'info, Rent>,
+    pub system_program: Program<'info, System>,
+    pub associated_token_program: Program<'info, AssociatedToken>,
+    pub metadata_program: Program<'info, Metadata>,
+    pub memo_program: Program<'info, Memo>,
+}
+
 fn load_pool<'a>(account: &'a UncheckedAccount) -> Result<Ref<'a, PoolState>> {
     let data = account.try_borrow_data()?;
     let size = PoolState::DISCRIMINATOR.len();
@@ -191,7 +241,23 @@ struct Range {
     native_order: bool,
 }
 
-fn validate_range(a: &ClmmAccounts, lower: i32, upper: i32) -> Result<Range> {
+struct TickAccounts<'info> {
+    lower: AccountInfo<'info>,
+    upper: AccountInfo<'info>,
+    protocol: AccountInfo<'info>,
+}
+
+impl<'info> ClmmAccounts<'info> {
+    fn ticks(&self) -> TickAccounts<'info> {
+        TickAccounts {
+            lower: self.lower_array.to_account_info(),
+            upper: self.upper_array.to_account_info(),
+            protocol: self.protocol_position.to_account_info(),
+        }
+    }
+}
+
+fn validate_range(a: &ClmmAccounts, ticks: &TickAccounts, lower: i32, upper: i32) -> Result<Range> {
     let p = load_pool(&a.pool)?;
     let native_order = pool_order(&p, a.mint_a.key(), a.mint_b.key())?;
     let (mint_0, mint_1) = if native_order {
@@ -223,8 +289,8 @@ fn validate_range(a: &ClmmAccounts, lower: i32, upper: i32) -> Result<Range> {
     let pool = a.pool.key();
     let raydium = a.raydium.key();
     for (key, start) in [
-        (a.lower_array.key(), range.lower_start),
-        (a.upper_array.key(), range.upper_start),
+        (ticks.lower.key(), range.lower_start),
+        (ticks.upper.key(), range.upper_start),
     ] {
         require_keys_eq!(
             key,
@@ -240,7 +306,7 @@ fn validate_range(a: &ClmmAccounts, lower: i32, upper: i32) -> Result<Range> {
         );
     }
     require_keys_eq!(
-        a.protocol_position.key(),
+        ticks.protocol.key(),
         address(
             &[
                 POSITION_SEED.as_bytes(),
@@ -352,7 +418,53 @@ pub fn open(
 ) -> Result<()> {
     validate_deadline(deadline)?;
     let a = ctx.accounts;
-    let base = &mut a.base;
+    let position = NewPosition {
+        ticks: a.base.ticks(),
+        nft_mint: a.nft_mint.to_account_info(),
+        nft_account: a.nft_account.to_account_info(),
+        personal_position: a.personal_position.to_account_info(),
+        metadata: a.metadata.to_account_info(),
+        rent: a.rent.to_account_info(),
+        system_program: a.system_program.to_account_info(),
+        associated_token_program: a.associated_token_program.to_account_info(),
+        metadata_program: a.metadata_program.to_account_info(),
+    };
+    open_position(
+        &mut a.base,
+        position,
+        lower,
+        upper,
+        liquidity,
+        (max_a, max_b),
+        ctx.bumps.base.authority,
+        ctx.bumps.nft_mint,
+    )
+}
+
+struct NewPosition<'info> {
+    ticks: TickAccounts<'info>,
+    nft_mint: AccountInfo<'info>,
+    nft_account: AccountInfo<'info>,
+    personal_position: AccountInfo<'info>,
+    metadata: AccountInfo<'info>,
+    rent: AccountInfo<'info>,
+    system_program: AccountInfo<'info>,
+    associated_token_program: AccountInfo<'info>,
+    metadata_program: AccountInfo<'info>,
+}
+
+#[inline(never)]
+fn open_position<'info>(
+    base: &mut ClmmAccounts<'info>,
+    a: NewPosition<'info>,
+    lower: i32,
+    upper: i32,
+    liquidity: u128,
+    limits: (u64, u64),
+    authority_bump: u8,
+    nft_bump: u8,
+) -> Result<()> {
+    let (max_a, max_b) = limits;
     require!(
         !base.vault.position_open && base.clmm.nft_mint == Pubkey::default(),
         EscrowError::PositionAlreadyOpen
@@ -365,7 +477,7 @@ pub fn open(
             && max_b <= base.vault.accounted_b,
         EscrowError::InvalidPosition
     );
-    let range = validate_range(base, lower, upper)?;
+    let range = validate_range(base, &a.ticks, lower, upper)?;
     let nft = a.nft_mint.key();
     require_keys_eq!(
         a.nft_account.key(),
@@ -391,9 +503,9 @@ pub fn open(
     );
     let before = (base.reserve_a.amount, base.reserve_b.amount);
     let key = base.vault.key();
-    let bump = [ctx.bumps.base.authority];
+    let bump = [authority_bump];
     let seeds: &[&[u8]] = &[b"vault_authority", key.as_ref(), &bump];
-    let nft_bump = [ctx.bumps.nft_mint];
+    let nft_bump = [nft_bump];
     let nonce = base.clmm.next_position.to_le_bytes();
     let mint_seeds: &[&[u8]] = &[b"vault_nft", key.as_ref(), &nonce, &nft_bump];
     let signer = &[seeds, mint_seeds][..];
@@ -418,9 +530,9 @@ pub fn open(
                 position_nft_account: a.nft_account.to_account_info(),
                 metadata_account: a.metadata.to_account_info(),
                 pool_state: base.pool.to_account_info(),
-                protocol_position: base.protocol_position.to_account_info(),
-                tick_array_lower: base.lower_array.to_account_info(),
-                tick_array_upper: base.upper_array.to_account_info(),
+                protocol_position: a.ticks.protocol,
+                tick_array_lower: a.ticks.lower,
+                tick_array_upper: a.ticks.upper,
                 personal_position: a.personal_position.to_account_info(),
                 token_account_0,
                 token_account_1,
@@ -500,7 +612,12 @@ pub fn update(
         a.nft_account.key(),
         base.authority.key(),
     )?;
-    let range = validate_range(base, position.tick_lower_index, position.tick_upper_index)?;
+    let range = validate_range(
+        base,
+        &base.ticks(),
+        position.tick_lower_index,
+        position.tick_upper_index,
+    )?;
     let before = (base.reserve_a.amount, base.reserve_b.amount);
     let (account_0, account_1) = ordered(
         range.native_order,
@@ -558,33 +675,15 @@ pub fn update(
             liquidity <= position.liquidity,
             EscrowError::InvalidPosition
         );
-        cpi::decrease_liquidity_v2(
-            CpiContext::new_with_signer(
-                base.raydium.to_account_info(),
-                cpi::accounts::DecreaseLiquidityV2 {
-                    nft_owner: base.authority.to_account_info(),
-                    nft_account: a.nft_account.to_account_info(),
-                    personal_position: position.to_account_info(),
-                    pool_state: base.pool.to_account_info(),
-                    protocol_position: base.protocol_position.to_account_info(),
-                    token_vault_0: base.pool_0.to_account_info(),
-                    token_vault_1: base.pool_1.to_account_info(),
-                    tick_array_lower: base.lower_array.to_account_info(),
-                    tick_array_upper: base.upper_array.to_account_info(),
-                    recipient_token_account_0: account_0,
-                    recipient_token_account_1: account_1,
-                    token_program: base.token_program.to_account_info(),
-                    token_program_2022: base.token_program_2022.to_account_info(),
-                    memo_program: a.memo_program.to_account_info(),
-                    vault_0_mint,
-                    vault_1_mint,
-                },
-                signer,
-            )
-            .with_remaining_accounts(vec![base.bitmap.to_account_info()]),
+        decrease_position(
+            base,
+            position.to_account_info(),
+            a.nft_account.to_account_info(),
+            a.memo_program.to_account_info(),
+            range.native_order,
             liquidity,
-            limit_0,
-            limit_1,
+            (limit_a, limit_b),
+            ctx.bumps.base.authority,
         )?;
     }
     let expected = if adding {
@@ -601,6 +700,62 @@ pub fn update(
         EscrowError::InvalidPosition
     );
     update_reserves(base, before, adding, (limit_a, limit_b))
+}
+
+#[inline(never)]
+fn decrease_position<'info>(
+    base: &ClmmAccounts<'info>,
+    position: AccountInfo<'info>,
+    nft_account: AccountInfo<'info>,
+    memo_program: AccountInfo<'info>,
+    native_order: bool,
+    liquidity: u128,
+    limit: (u64, u64),
+    authority_bump: u8,
+) -> Result<()> {
+    let (account_0, account_1) = ordered(
+        native_order,
+        base.reserve_a.to_account_info(),
+        base.reserve_b.to_account_info(),
+    );
+    let (vault_0_mint, vault_1_mint) = ordered(
+        native_order,
+        base.mint_a.to_account_info(),
+        base.mint_b.to_account_info(),
+    );
+    let (limit_0, limit_1) = ordered(native_order, limit.0, limit.1);
+    let key = base.vault.key();
+    let bump = [authority_bump];
+    let seeds: &[&[u8]] = &[b"vault_authority", key.as_ref(), &bump];
+    let signer = &[seeds][..];
+    cpi::decrease_liquidity_v2(
+        CpiContext::new_with_signer(
+            base.raydium.to_account_info(),
+            cpi::accounts::DecreaseLiquidityV2 {
+                nft_owner: base.authority.to_account_info(),
+                nft_account: nft_account,
+                personal_position: position,
+                pool_state: base.pool.to_account_info(),
+                protocol_position: base.protocol_position.to_account_info(),
+                token_vault_0: base.pool_0.to_account_info(),
+                token_vault_1: base.pool_1.to_account_info(),
+                tick_array_lower: base.lower_array.to_account_info(),
+                tick_array_upper: base.upper_array.to_account_info(),
+                recipient_token_account_0: account_0,
+                recipient_token_account_1: account_1,
+                token_program: base.token_program.to_account_info(),
+                token_program_2022: base.token_program_2022.to_account_info(),
+                memo_program: memo_program,
+                vault_0_mint,
+                vault_1_mint,
+            },
+            signer,
+        )
+        .with_remaining_accounts(vec![base.bitmap.to_account_info()]),
+        liquidity,
+        limit_0,
+        limit_1,
+    )
 }
 
 pub fn close(ctx: Context<CloseVaultPosition>) -> Result<()> {
@@ -622,10 +777,7 @@ pub fn close(ctx: Context<CloseVaultPosition>) -> Result<()> {
         a.nft_account.key(),
         a.authority.key(),
     )?;
-    let key = a.vault.key();
-    let bump = [ctx.bumps.authority];
-    let seeds: &[&[u8]] = &[b"vault_authority", key.as_ref(), &bump];
-    cpi::close_position(CpiContext::new_with_signer(
+    close_position(
         a.raydium.to_account_info(),
         cpi::accounts::ClosePosition {
             nft_owner: a.authority.to_account_info(),
@@ -635,9 +787,115 @@ pub fn close(ctx: Context<CloseVaultPosition>) -> Result<()> {
             system_program: a.system_program.to_account_info(),
             token_program: a.token_program.to_account_info(),
         },
-        &[seeds],
-    ))?;
+        a.vault.key(),
+        ctx.bumps.authority,
+    )?;
     a.clmm.nft_mint = Pubkey::default();
     a.vault.position_open = false;
     Ok(())
+}
+
+#[inline(never)]
+fn close_position<'info>(
+    raydium: AccountInfo<'info>,
+    accounts: cpi::accounts::ClosePosition<'info>,
+    vault: Pubkey,
+    authority_bump: u8,
+) -> Result<()> {
+    let bump = [authority_bump];
+    let seeds: &[&[u8]] = &[b"vault_authority", vault.as_ref(), &bump];
+    cpi::close_position(CpiContext::new_with_signer(raydium, accounts, &[seeds]))
+}
+
+pub fn rebalance(ctx: Context<RebalanceVaultPosition>, args: RebalanceArgs) -> Result<()> {
+    validate_deadline(args.deadline)?;
+    let a = ctx.accounts;
+    let base = &mut a.base;
+    let old = &mut a.old_position;
+    require!(
+        base.vault.position_open
+            && a.old_nft_mint.decimals == 0
+            && a.old_nft_mint.supply == 1
+            && old.liquidity > 0
+            && old.liquidity <= i128::MAX as u128
+            && old.liquidity == args.old_liquidity
+            && (old.tick_lower_index, old.tick_upper_index) != (args.lower, args.upper),
+        EscrowError::InvalidPosition
+    );
+    validate_position(
+        &base.clmm,
+        old,
+        old.key(),
+        &a.old_nft_account,
+        a.old_nft_account.key(),
+        base.authority.key(),
+    )?;
+    let range = validate_range(
+        base,
+        &base.ticks(),
+        old.tick_lower_index,
+        old.tick_upper_index,
+    )?;
+    let new_position = NewPosition {
+        ticks: TickAccounts {
+            lower: a.new_lower_array.to_account_info(),
+            upper: a.new_upper_array.to_account_info(),
+            protocol: a.new_protocol_position.to_account_info(),
+        },
+        nft_mint: a.nft_mint.to_account_info(),
+        nft_account: a.nft_account.to_account_info(),
+        personal_position: a.personal_position.to_account_info(),
+        metadata: a.metadata.to_account_info(),
+        rent: a.rent.to_account_info(),
+        system_program: a.system_program.to_account_info(),
+        associated_token_program: a.associated_token_program.to_account_info(),
+        metadata_program: a.metadata_program.to_account_info(),
+    };
+    validate_range(base, &new_position.ticks, args.lower, args.upper)?;
+    let before = (base.reserve_a.amount, base.reserve_b.amount);
+    let limit = (args.min_a, args.min_b);
+    let bump = ctx.bumps.base.authority;
+    // Raydium settles accrued LP fees while decreasing liquidity.
+    decrease_position(
+        base,
+        old.to_account_info(),
+        a.old_nft_account.to_account_info(),
+        a.memo_program.to_account_info(),
+        range.native_order,
+        args.old_liquidity,
+        limit,
+        bump,
+    )?;
+    old.reload()?;
+    require!(
+        old.liquidity == 0 && old.token_fees_owed_0 == 0 && old.token_fees_owed_1 == 0,
+        EscrowError::InvalidPosition
+    );
+    update_reserves(base, before, false, limit)?;
+
+    close_position(
+        base.raydium.to_account_info(),
+        cpi::accounts::ClosePosition {
+            nft_owner: base.authority.to_account_info(),
+            position_nft_mint: a.old_nft_mint.to_account_info(),
+            position_nft_account: a.old_nft_account.to_account_info(),
+            personal_position: old.to_account_info(),
+            system_program: a.system_program.to_account_info(),
+            token_program: base.token_program.to_account_info(),
+        },
+        base.vault.key(),
+        bump,
+    )?;
+    base.clmm.nft_mint = Pubkey::default();
+    base.vault.position_open = false;
+    open_position(
+        base,
+        new_position,
+        args.lower,
+        args.upper,
+        args.liquidity,
+        (args.max_a, args.max_b),
+        bump,
+        ctx.bumps.nft_mint,
+    )
 }

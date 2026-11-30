@@ -40,6 +40,6 @@ try{
  state.pool=pool.toBase58();state.mintA=a.toBase58();state.mintB=b.toBase58();save();
  const market=await loadClmmMarket(c,pool);state.tickSpacing=market.state.tickSpacing;state.price=market.price;save();
  writeFileSync('shared/week13-config.ts','export const WEEK13 = '+JSON.stringify({network:'devnet',stableMint:state.stableMint,assetMint:state.assetMint,pool:state.pool,mintA:state.mintA,mintB:state.mintB,decimals:6,symbol:'Mock USD (Devnet)'},null,2)+' as const;\n');
- writeFileSync('docs/week13-setup-evidence.json',JSON.stringify(state,null,2)+'\n');
+ writeFileSync('.anchor/week13-setup-evidence.json',JSON.stringify(state,null,2)+'\n');
  console.log(JSON.stringify({stableMint:state.stableMint,pool:state.pool,tickSpacing:state.tickSpacing,price:state.price},null,2));
 }catch(e){console.error(String(e));process.exitCode=1;}finally{c._rpcWebSocket.close();}

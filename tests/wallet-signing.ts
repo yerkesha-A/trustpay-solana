@@ -1,6 +1,6 @@
 import { expect } from "chai";
-import { Keypair, Transaction, SystemProgram } from "@solana/web3.js";
-import { requestWalletSignature } from "../shared/wallet-signing";
+import { Keypair, Transaction, SystemProgram, TransactionMessage, VersionedTransaction } from "@solana/web3.js";
+import { requestWalletSignature, requestVersionedWalletSignature } from "../shared/wallet-signing";
 // In-memory test signers; no extension or RPC.
 describe("Wallet signature request contract (not manual Phantom approval)", () => {
   const owner = Keypair.generate(), recipient = Keypair.generate().publicKey;
@@ -147,4 +147,44 @@ it("decodes the exact Compute Budget bytes supplied from Chrome",()=>{
   const result=decodeComputeBudget(message);
   expect(result.entries.map((x:{kind:string;value:string})=>[x.kind,x.value])).deep.eq([['SetComputeUnitPrice','375000'],['SetComputeUnitLimit','200000']]);
   expect(result.priorityFeeLamports).eq('75000');
+});
+
+describe("Versioned wallet signatures", () => {
+  const owner = Keypair.generate();
+  const recipient = Keypair.generate().publicKey;
+  const make = () => new VersionedTransaction(new TransactionMessage({
+    payerKey: owner.publicKey,
+    recentBlockhash: recipient.toBase58(),
+    instructions: [SystemProgram.transfer({ fromPubkey: owner.publicKey, toPubkey: recipient, lamports: 1 })],
+  }).compileToV0Message());
+
+  it("accepts a valid signature over the original message", async () => {
+    const tx = make();
+    const signed = await requestVersionedWalletSignature({
+      publicKey: owner.publicKey,
+      signTransaction: async received => {
+        received.sign([owner]);
+        return received;
+      },
+    }, tx);
+    expect(signed.signatures[0].some(byte => byte !== 0)).eq(true);
+  });
+
+  for (const mutation of ["message", "signature"]) {
+    it("rejects a changed " + mutation, async () => {
+      let error: unknown;
+      try {
+        await requestVersionedWalletSignature({
+          publicKey: owner.publicKey,
+          signTransaction: async received => {
+            if (mutation === "message") received.message.compiledInstructions[0].data[4] ^= 1;
+            received.sign([owner]);
+            if (mutation === "signature") received.signatures[0][5] ^= 1;
+            return received;
+          },
+        }, make());
+      } catch (e) { error = e; }
+      expect(String(error)).contains(mutation === "message" ? "изменил" : "действительную подпись");
+    });
+  }
 });

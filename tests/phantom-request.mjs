@@ -1,6 +1,6 @@
 // Installed Phantom adapter with a test provider, not the extension.
 import { createRequire } from 'node:module';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const require=createRequire(import.meta.url);
 require('ts-node').register({project:'tsconfig.json'});
@@ -43,7 +43,8 @@ try {
   assert(adapter.publicKey.equals(publicKey));
   await assert.rejects(()=>requestWalletSignature({publicKey:adapter.publicKey,signTransaction:tx=>adapter.signTransaction(tx)},transaction,blockhash),/User rejected/);
   assert.equal(requests,1); assert.equal(transaction.signature,null);
-  writeFileSync('docs/week12-phantom-request-evidence.json',JSON.stringify({checkedAt:new Date().toISOString(),status:'adapter request and rejection passed',provider:'synthetic, no real extension',requests,raydiumProgram:RAYDIUM_DEVNET.toBase58(),feePayerChecked:true,blockhashChecked:true,inputAndMinimumChecked:true,walletATAsChecked:true,manualPhantomApproval:'not verified',transactionsSent:0},null,2)+'\n');
+  mkdirSync(".anchor", { recursive: true });
+  writeFileSync('.anchor/week12-phantom-request-evidence.json',JSON.stringify({checkedAt:new Date().toISOString(),status:'adapter request and rejection passed',provider:'synthetic, no real extension',requests,raydiumProgram:RAYDIUM_DEVNET.toBase58(),feePayerChecked:true,blockhashChecked:true,inputAndMinimumChecked:true,walletATAsChecked:true,manualPhantomApproval:'not verified',transactionsSent:0},null,2)+'\n');
   console.log('PASS: installed Phantom adapter receives one unsigned Raydium request with expected payer, ATAs, blockhash, input/minimum; rejection propagated. Manual Phantom approval NOT verified.');
 } finally {
   if(adapter) await adapter.disconnect();

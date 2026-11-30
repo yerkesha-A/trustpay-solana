@@ -200,15 +200,34 @@ export type HistoryItem = {
   }[];
   detailsAvailable: boolean;
 };
-const labels: Record<string, string> = {
+const escrowLabels: Record<string, string> = {
   createOrder: "Создание и оплата escrow",
   submitWork: "Сдача работы",
   allowCancel: "Согласие на отмену",
   release: "Выплата escrow",
   refund: "Возврат escrow",
+  createMockUsdPayment: "Создание платежа Mock USD",
+  submitMockUsdWork: "Сдача работы",
+  allowMockUsdCancel: "Согласие на отмену",
+  releaseMockUsdPayment: "Выплата Mock USD",
+  refundMockUsdPayment: "Возврат Mock USD",
+};
+const vaultLabels: Record<string, string> = {
   initializeLiquidityVault: "Создание Liquidity Vault",
   depositLiquidity: "Депозит в Liquidity Vault",
   withdrawLiquidity: "Вывод из Liquidity Vault",
+  initializeVaultV2: "Создание Vault V2",
+  depositVaultV2: "Депозит в Vault V2",
+  withdrawVaultV2: "Вывод из Vault V2",
+  fundVaultV2: "Пополнение резерва Vault V2",
+  withdrawVaultPair: "Погашение долей в A/B",
+  configureVaultSwap: "Настройка CPMM для Vault V2",
+  swapVault: "Обмен в Vault V2",
+  configureVaultClmm: "Настройка CLMM для Vault V2",
+  openVaultPosition: "Открытие позиции Vault V2",
+  updateVaultPosition: "Изменение позиции Vault V2",
+  closeVaultPosition: "Закрытие позиции Vault V2",
+  rebalance: "Ребалансировка CLMM позиции Vault V2",
 };
 export function transactionActions(
   tx: ParsedTransactionWithMeta | null,
@@ -225,16 +244,14 @@ export function transactionActions(
       );
       if (!decoded) continue;
       const args = decoded.data as Record<string, { toString(): string }>;
+      const escrowName = escrowLabels[decoded.name];
+      const vaultName = vaultLabels[decoded.name];
       result.push({
-        name: labels[decoded.name] || decoded.name,
+        name: escrowName ?? vaultName ?? decoded.name,
         amount: args.amount?.toString(),
         actor: ix.accounts[0]?.toBase58(),
         instruction: decoded.name,
-        kind: decoded.name.includes("Liquidity")
-          ? "vault"
-          : labels[decoded.name]
-            ? "escrow"
-            : undefined,
+        kind: vaultName ? "vault" : escrowName ? "escrow" : undefined,
         mint: ix.accounts[
           program.idl.instructions
             .find((i) => i.name === decoded.name)

@@ -21,3 +21,11 @@ wallet = ".anchor/local-wallet.json"
 
 [scripts]
 test = "npm test"
+
+[test.validator]
+bind_address = "127.0.0.1"
+ledger = ".anchor/test-run-ledger"
+
+[[test.validator.account]]
+address = "5LEMrHKh1Z8a6qsj1BNYNzBpjq1PeVaDVxW1kMHGqnRY"
+filename = "tests/fixtures/mock-usd-mint.json"

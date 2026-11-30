@@ -11,6 +11,7 @@ import {
   PublicKey,
   SystemProgram,
   Transaction,
+  VersionedTransaction,
 } from "@solana/web3.js";
 import {
   TOKEN_PROGRAM_ID,
@@ -19,7 +20,7 @@ import {
   unpackAccount,
   unpackMint,
 } from "@solana/spl-token";
-import { requestWalletSignature } from "./wallet-signing";
+import { requestWalletSignature, requestVersionedWalletSignature } from "./wallet-signing";
 import { ensureTestNetwork, rpcRetry, type TestNetwork } from "./rpc";
 export type SigningWallet = Pick<
   AnchorProvider["wallet"],
@@ -204,7 +205,28 @@ export async function sendVaultTransaction(
   if (!signed.signature) throw Error("Кошелёк не подписал транзакцию.");
   const signature = utils.bytes.bs58.encode(signed.signature);
   onSignature(signature);
-  await c.sendRawTransaction(signed.serialize(), {
+  return confirmVaultTransaction(c, signature, signed.serialize());
+}
+
+export async function sendVersionedVaultTransaction(
+  c: Connection,
+  wallet: SigningWallet,
+  tx: VersionedTransaction,
+  onSignature: (signature: string) => void,
+  network: TestNetwork,
+) {
+  await ensureTestNetwork(c, network);
+  const simulation = await rpcRetry(() => c.simulateTransaction(tx, { commitment: "confirmed" }));
+  if (simulation.value.err) throw Error("Ребалансировка не прошла симуляцию: " +
+    (simulation.value.logs?.find(line => line.includes("Error Message:")) ?? JSON.stringify(simulation.value.err)));
+  const signed = await requestVersionedWalletSignature(wallet, tx);
+  const signature = utils.bytes.bs58.encode(signed.signatures[0]);
+  onSignature(signature);
+  return confirmVaultTransaction(c, signature, signed.serialize());
+}
+
+async function confirmVaultTransaction(c: Connection, signature: string, bytes: Uint8Array) {
+  await c.sendRawTransaction(bytes, {
     skipPreflight: false,
     preflightCommitment: "confirmed",
     maxRetries: 2,

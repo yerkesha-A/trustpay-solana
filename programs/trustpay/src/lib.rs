@@ -20,12 +20,17 @@ pub(crate) use vault_swap::{
 pub use vault_swap::{ConfigureVaultSwap, SwapVault, WithdrawVaultPair};
 
 pub mod vault_clmm;
+
+pub const MOCK_USD_MINT: Pubkey =
+    anchor_lang::solana_program::pubkey!("5LEMrHKh1Z8a6qsj1BNYNzBpjq1PeVaDVxW1kMHGqnRY");
 pub(crate) use vault_clmm::{
     __client_accounts_close_vault_position, __client_accounts_configure_vault_clmm,
-    __client_accounts_open_vault_position, __client_accounts_update_vault_position,
+    __client_accounts_open_vault_position, __client_accounts_rebalance_vault_position,
+    __client_accounts_update_vault_position,
 };
 pub use vault_clmm::{
-    CloseVaultPosition, ConfigureVaultClmm, OpenVaultPosition, UpdateVaultPosition,
+    CloseVaultPosition, ConfigureVaultClmm, OpenVaultPosition, RebalanceArgs,
+    RebalanceVaultPosition, UpdateVaultPosition,
 };
 
 #[program]
@@ -105,6 +110,9 @@ pub mod trustpay {
     ) -> Result<()> {
         vault_clmm::update(ctx, adding, liquidity, limit_a, limit_b, deadline)
     }
+    pub fn rebalance(ctx: Context<RebalanceVaultPosition>, args: RebalanceArgs) -> Result<()> {
+        vault_clmm::rebalance(ctx, args)
+    }
     pub fn close_vault_position(ctx: Context<CloseVaultPosition>) -> Result<()> {
         vault_clmm::close(ctx)
     }
@@ -114,110 +122,131 @@ pub mod trustpay {
         amount: u64,
         title: String,
     ) -> Result<()> {
-        require!(amount > 0, EscrowError::InvalidAmount);
-        require!(
-            !title.trim().is_empty() && title.as_bytes().len() <= 120,
-            EscrowError::InvalidTitle
-        );
-        require_keys_neq!(
-            ctx.accounts.client.key(),
-            ctx.accounts.freelancer.key(),
-            EscrowError::InvalidParty
-        );
-        require_keys_neq!(
-            ctx.accounts.freelancer.key(),
-            Pubkey::default(),
-            EscrowError::InvalidParty
-        );
-        let order = &mut ctx.accounts.order;
-        order.client = ctx.accounts.client.key();
-        order.freelancer = ctx.accounts.freelancer.key();
-        order.mint = ctx.accounts.mint.key();
-        order.id = id;
-        order.amount = amount;
-        order.status = Status::Funded;
-        order.bump = ctx.bumps.order;
-        order.title = title;
-        token::transfer_checked(
-            CpiContext::new(
-                ctx.accounts.token_program.to_account_info(),
-                TransferChecked {
-                    from: ctx.accounts.source.to_account_info(),
-                    mint: ctx.accounts.mint.to_account_info(),
-                    to: ctx.accounts.vault.to_account_info(),
-                    authority: ctx.accounts.client.to_account_info(),
-                },
-            ),
-            amount,
-            ctx.accounts.mint.decimals,
-        )?;
-        Ok(())
+        create_escrow(ctx.accounts, ctx.bumps.order, id, amount, title)
+    }
+    pub fn create_mock_usd_payment(
+        ctx: Context<CreateOrder>,
+        id: u64,
+        amount: u64,
+        title: String,
+    ) -> Result<()> {
+        check_mock_usd(ctx.accounts.mint.key())?;
+        create_escrow(ctx.accounts, ctx.bumps.order, id, amount, title)
     }
     pub fn submit_work(ctx: Context<FreelancerAction>) -> Result<()> {
-        require!(
-            ctx.accounts.order.status == Status::Funded,
-            EscrowError::InvalidStatus
-        );
-        ctx.accounts.order.status = Status::Submitted;
-        Ok(())
+        advance_escrow(&mut ctx.accounts.order, Status::Submitted)
     }
     pub fn allow_cancel(ctx: Context<FreelancerAction>) -> Result<()> {
-        require!(
-            ctx.accounts.order.status == Status::Funded,
-            EscrowError::InvalidStatus
-        );
-        ctx.accounts.order.status = Status::CancelApproved;
-        Ok(())
+        advance_escrow(&mut ctx.accounts.order, Status::CancelApproved)
+    }
+    pub fn submit_mock_usd_work(ctx: Context<FreelancerAction>) -> Result<()> {
+        check_mock_usd(ctx.accounts.order.mint)?;
+        advance_escrow(&mut ctx.accounts.order, Status::Submitted)
+    }
+    pub fn allow_mock_usd_cancel(ctx: Context<FreelancerAction>) -> Result<()> {
+        check_mock_usd(ctx.accounts.order.mint)?;
+        advance_escrow(&mut ctx.accounts.order, Status::CancelApproved)
     }
     pub fn release(ctx: Context<Settle>) -> Result<()> {
-        require!(
-            ctx.accounts.order.status == Status::Submitted,
-            EscrowError::InvalidStatus
-        );
-        require_keys_eq!(
-            ctx.accounts.destination.owner,
-            ctx.accounts.order.freelancer,
-            EscrowError::InvalidRecipient
-        );
-        pay(&ctx)?;
-        ctx.accounts.order.status = Status::Paid;
-        Ok(())
+        settle_escrow(ctx.accounts, Status::Paid)
     }
     pub fn refund(ctx: Context<Settle>) -> Result<()> {
-        require!(
-            ctx.accounts.order.status == Status::CancelApproved,
-            EscrowError::InvalidStatus
-        );
-        require_keys_eq!(
-            ctx.accounts.destination.owner,
-            ctx.accounts.order.client,
-            EscrowError::InvalidRecipient
-        );
-        pay(&ctx)?;
-        ctx.accounts.order.status = Status::Refunded;
-        Ok(())
+        settle_escrow(ctx.accounts, Status::Refunded)
+    }
+    pub fn release_mock_usd_payment(ctx: Context<Settle>) -> Result<()> {
+        check_mock_usd(ctx.accounts.mint.key())?;
+        settle_escrow(ctx.accounts, Status::Paid)
+    }
+    pub fn refund_mock_usd_payment(ctx: Context<Settle>) -> Result<()> {
+        check_mock_usd(ctx.accounts.mint.key())?;
+        settle_escrow(ctx.accounts, Status::Refunded)
     }
 }
-fn pay(ctx: &Context<Settle>) -> Result<()> {
-    let order = &ctx.accounts.order;
+fn check_mock_usd(mint: Pubkey) -> Result<()> {
+    require_keys_eq!(mint, MOCK_USD_MINT, EscrowError::InvalidMockUsdMint);
+    Ok(())
+}
+fn create_escrow(a: &mut CreateOrder, bump: u8, id: u64, amount: u64, title: String) -> Result<()> {
+    require!(amount > 0, EscrowError::InvalidAmount);
+    require!(
+        !title.trim().is_empty() && title.as_bytes().len() <= 120,
+        EscrowError::InvalidTitle
+    );
+    require_keys_neq!(
+        a.client.key(),
+        a.freelancer.key(),
+        EscrowError::InvalidParty
+    );
+    require_keys_neq!(
+        a.freelancer.key(),
+        Pubkey::default(),
+        EscrowError::InvalidParty
+    );
+    let order = &mut a.order;
+    order.client = a.client.key();
+    order.freelancer = a.freelancer.key();
+    order.mint = a.mint.key();
+    order.id = id;
+    order.amount = amount;
+    order.status = Status::Funded;
+    order.bump = bump;
+    order.title = title;
+    token::transfer_checked(
+        CpiContext::new(
+            a.token_program.to_account_info(),
+            TransferChecked {
+                from: a.source.to_account_info(),
+                mint: a.mint.to_account_info(),
+                to: a.vault.to_account_info(),
+                authority: a.client.to_account_info(),
+            },
+        ),
+        amount,
+        a.mint.decimals,
+    )?;
+    Ok(())
+}
+
+fn advance_escrow(order: &mut Order, next: Status) -> Result<()> {
+    require!(order.status == Status::Funded, EscrowError::InvalidStatus);
+    order.status = next;
+    Ok(())
+}
+
+fn settle_escrow(a: &mut Settle, next: Status) -> Result<()> {
+    let order = &mut a.order;
+    let (required, recipient) = if next == Status::Paid {
+        (Status::Submitted, order.freelancer)
+    } else {
+        (Status::CancelApproved, order.client)
+    };
+    require!(order.status == required, EscrowError::InvalidStatus);
+    require_keys_eq!(
+        a.destination.owner,
+        recipient,
+        EscrowError::InvalidRecipient
+    );
     let id = order.id.to_le_bytes();
     let bump = [order.bump];
     let seeds: &[&[u8]] = &[b"order", order.client.as_ref(), &id, &bump];
     token::transfer_checked(
         CpiContext::new_with_signer(
-            ctx.accounts.token_program.to_account_info(),
+            a.token_program.to_account_info(),
             TransferChecked {
-                from: ctx.accounts.vault.to_account_info(),
-                mint: ctx.accounts.mint.to_account_info(),
-                to: ctx.accounts.destination.to_account_info(),
+                from: a.vault.to_account_info(),
+                mint: a.mint.to_account_info(),
+                to: a.destination.to_account_info(),
                 authority: order.to_account_info(),
             },
             &[seeds],
         ),
         order.amount,
-        ctx.accounts.mint.decimals,
-    )
+        a.mint.decimals,
+    )?;
+    order.status = next;
+    Ok(())
 }
+
 #[derive(Accounts)]
 #[instruction(id: u64)]
 pub struct CreateOrder<'info> {
@@ -328,4 +357,6 @@ pub enum EscrowError {
     PositionAlreadyOpen,
     #[msg("Invalid CLMM position, NFT or tick range")]
     InvalidPosition,
+    #[msg("This instruction requires the configured Devnet Mock USD mint")]
+    InvalidMockUsdMint,
 }

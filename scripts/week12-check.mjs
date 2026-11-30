@@ -1,6 +1,6 @@
 // Read the Devnet pool and calculate quotes.
 import { createRequire } from 'node:module';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 require('ts-node').register({ project: 'tsconfig.json' });
 const { Connection, PublicKey } = require('@solana/web3.js');
@@ -21,5 +21,6 @@ try {
   });
   evidence.status = 'live pool and quotes verified; signed swap not performed';
 } catch (e) { evidence.status = 'RPC verification failed'; evidence.error = String(e); process.exitCode = 1; }
-writeFileSync('docs/week12-rpc-evidence.json', JSON.stringify(evidence, null, 2) + '\n');
+mkdirSync(".anchor", { recursive: true });
+writeFileSync('.anchor/week12-rpc-evidence.json', JSON.stringify(evidence, null, 2) + '\n');
 console.log(JSON.stringify(evidence, null, 2));
